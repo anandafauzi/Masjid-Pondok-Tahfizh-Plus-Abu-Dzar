@@ -27,6 +27,8 @@ export interface KajianExceptionLike {
   occurrenceDate: Date;
   newStartDateTime: Date | null;
   newEndDateTime: Date | null;
+  /** Pertemuan ini diliburkan tanpa mengubah jadwal pekan lainnya. */
+  isHoliday?: boolean;
   note?: string | null;
 }
 
@@ -39,6 +41,8 @@ export interface KajianOccurrence
   kajianId: string;
   occurrenceDate: string;
   isException: boolean;
+  /** True bila pertemuan ini diliburkan lewat pengecualian (bukan tipe template). */
+  isHoliday: boolean;
   originalStartDateTime: Date | null;
   rescheduledFrom: Date | null;
   exceptionNote: string | null;
@@ -96,19 +100,21 @@ function toOccurrence(
   start: Date,
   end: Date | null,
   isException: boolean,
-  note: string | null
+  note: string | null,
+  options: { isHoliday?: boolean; kajianType?: KajianType } = {}
 ): KajianOccurrence {
   const occurrenceDate = ymdWib(originalStart);
   return {
     ...row,
     id: `${row.id}@${occurrenceDate}`,
     kajianId: row.id,
-    kajianType: row.kajianType ?? "REGULAR",
+    kajianType: options.kajianType ?? row.kajianType ?? "REGULAR",
     audience: row.audience ?? null,
     occurrenceDate,
     startDateTime: start,
     endDateTime: end,
     isException,
+    isHoliday: options.isHoliday ?? false,
     originalStartDateTime: isException ? originalStart : null,
     rescheduledFrom: null,
     exceptionNote: note,
@@ -120,8 +126,8 @@ function toOccurrence(
  *
  * - Jam dinding WIB dipertahankan setiap pekan.
  * - `recurrenceUntil` (tanggal) menjadi batas akhir.
- * - Exception (reschedule satu pertemuan) mengganti tanggal/jam pertemuan itu
- *   tanpa mengubah pekan lainnya.
+ * - Exception satu pertemuan dapat memindahkan tanggal/jamnya atau menandainya
+ *   sebagai LIBUR, tanpa mengubah pekan lainnya.
  */
 export function generateKajianOccurrences(
   row: KajianRowLike,
@@ -130,22 +136,33 @@ export function generateKajianOccurrences(
   options: { horizonDays?: number; maxOccurrences?: number } = {}
 ): KajianOccurrence[] {
   if (!row.isRecurring) {
-    return row.startDateTime.getTime() >= from.getTime()
-      ? [
-          {
-            ...row,
-            id: row.id,
-            kajianId: row.id,
-            kajianType: row.kajianType ?? "REGULAR",
-            audience: row.audience ?? null,
-            occurrenceDate: ymdWib(row.startDateTime),
-            isException: Boolean(row.rescheduledFrom),
-            originalStartDateTime: row.rescheduledFrom,
-            rescheduledFrom: row.rescheduledFrom,
-            exceptionNote: null,
-          },
-        ]
-      : [];
+    if (row.startDateTime.getTime() < from.getTime()) return [];
+
+    const occurrenceDate = ymdWib(row.startDateTime);
+    const holidayException = exceptions.find(
+      (item) =>
+        item.kajianId === row.id &&
+        item.isHoliday &&
+        dateOnlyToString(item.occurrenceDate) === occurrenceDate
+    );
+
+    return [
+      {
+        ...row,
+        id: row.id,
+        kajianId: row.id,
+        kajianType: holidayException
+          ? "LIBUR"
+          : (row.kajianType ?? "REGULAR"),
+        audience: row.audience ?? null,
+        occurrenceDate,
+        isException: Boolean(row.rescheduledFrom) || Boolean(holidayException),
+        isHoliday: Boolean(holidayException),
+        originalStartDateTime: row.rescheduledFrom,
+        rescheduledFrom: row.rescheduledFrom,
+        exceptionNote: holidayException?.note ?? null,
+      },
+    ];
   }
 
   const horizonDays = options.horizonDays ?? 365;
@@ -184,7 +201,10 @@ export function generateKajianOccurrences(
     if (untilYmd && occurrenceYmd > untilYmd) break;
 
     const exception = exceptionMap.get(exceptionKey(row.id, occurrenceYmd));
-    const movedStart = exception?.newStartDateTime ?? null;
+    const isHoliday = Boolean(exception?.isHoliday);
+    // Pertemuan yang diliburkan tetap memakai tanggal/jam semula; hanya
+    // jenisnya yang berubah menjadi LIBUR.
+    const movedStart = isHoliday ? null : (exception?.newStartDateTime ?? null);
     const effectiveStart = movedStart ?? occurrence;
     const effectiveEnd = movedStart
       ? (exception?.newEndDateTime ?? shiftByDuration(row.startDateTime, row.endDateTime, movedStart))
@@ -197,8 +217,12 @@ export function generateKajianOccurrences(
           occurrence,
           effectiveStart,
           effectiveEnd,
-          Boolean(movedStart),
-          exception?.note ?? null
+          Boolean(movedStart) || isHoliday,
+          exception?.note ?? null,
+          {
+            isHoliday,
+            kajianType: isHoliday ? "LIBUR" : row.kajianType,
+          }
         )
       );
     }

@@ -258,7 +258,16 @@ export async function getAdminKajianData() {
     )
     .sort((a, b) => a.startDateTime.getTime() - b.startDateTime.getTime());
 
-  return { items: rows, occurrences };
+  // Dipakai panel admin untuk menunjukkan status libur pada kajian
+  // sekali-sekali, yang tidak masuk daftar `occurrences` di atas.
+  const holidayOccurrences = exceptions
+    .filter((exception) => exception.isHoliday)
+    .map((exception) => ({
+      kajianId: exception.kajianId,
+      occurrenceDate: dateOnlyToString(exception.occurrenceDate),
+    }));
+
+  return { items: rows, occurrences, holidayOccurrences };
 }
 
 /** Semua Jumat yang ditandai "Masjid Libur" (format YYYY-MM-DD). */

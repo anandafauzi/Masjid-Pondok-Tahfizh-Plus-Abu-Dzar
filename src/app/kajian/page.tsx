@@ -106,12 +106,20 @@ export default async function KajianPage() {
                   {item.title}
                 </h2>
 
-                <div className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <div
+                  className={`mt-3 flex items-center gap-2 text-xs font-semibold ${
+                    item.kajianType === "LIBUR"
+                      ? "text-amber-700"
+                      : "text-slate-700"
+                  }`}
+                >
                   <User className="h-4 w-4 text-[#557a64]" />
                   <span>
-                    {item.kajianType === "KHUSUS" && item.audience
-                      ? `Untuk: ${item.audience}`
-                      : `Pemateri: ${item.speakerName}`}
+                    {item.kajianType === "LIBUR"
+                      ? "Tidak ada kajian"
+                      : item.kajianType === "KHUSUS" && item.audience
+                        ? `Untuk: ${item.audience}`
+                        : `Pemateri: ${item.speakerName}`}
                   </span>
                 </div>
 

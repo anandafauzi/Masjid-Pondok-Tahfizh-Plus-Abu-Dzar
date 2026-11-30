@@ -495,10 +495,18 @@ export default async function Home() {
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-xs font-semibold text-[#2d946e]">
-                        {k.kajianType === "KHUSUS" && k.audience
-                          ? `Untuk: ${k.audience}`
-                          : `Pemateri: ${k.speakerName}`}
+                      <p
+                        className={`mt-0.5 text-xs font-semibold ${
+                          k.kajianType === "LIBUR"
+                            ? "text-amber-700"
+                            : "text-[#2d946e]"
+                        }`}
+                      >
+                        {k.kajianType === "LIBUR"
+                          ? "Tidak ada kajian"
+                          : k.kajianType === "KHUSUS" && k.audience
+                            ? `Untuk: ${k.audience}`
+                            : `Pemateri: ${k.speakerName}`}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5c6e63]">
                         <span className="inline-flex items-center gap-1">

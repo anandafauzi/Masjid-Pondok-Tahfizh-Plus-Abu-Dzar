@@ -19,6 +19,7 @@ import {
   BookMarked,
   CalendarClock,
   CalendarDays,
+  CalendarOff,
   MapPin,
   Pencil,
   Plus,
@@ -61,11 +62,12 @@ interface KajianOccurrence extends Kajian {
   kajianId: string;
   occurrenceDate: string;
   isException: boolean;
+  isHoliday: boolean;
   originalStartDateTime: string | null;
   exceptionNote: string | null;
 }
 
-interface RescheduleTarget {
+interface OccurrenceTarget {
   kajianId: string;
   occurrenceDate: string;
   label: string;
@@ -140,6 +142,9 @@ function weekdayLabel(day: number | null) {
 export default function AdminKajianPage() {
   const [items, setItems] = useState<Kajian[]>([]);
   const [occurrences, setOccurrences] = useState<KajianOccurrence[]>([]);
+  const [holidayOccurrences, setHolidayOccurrences] = useState<
+    Array<{ kajianId: string; occurrenceDate: string }>
+  >([]);
   const [petugas, setPetugas] = useState<PetugasItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -158,10 +163,11 @@ export default function AdminKajianPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [rescheduleTarget, setRescheduleTarget] =
-    useState<RescheduleTarget | null>(null);
+    useState<OccurrenceTarget | null>(null);
   const [newStart, setNewStart] = useState("");
   const [newNote, setNewNote] = useState("");
   const [moving, setMoving] = useState(false);
+  const [togglingHoliday, setTogglingHoliday] = useState<string | null>(null);
 
   async function load() {
     try {
@@ -173,6 +179,9 @@ export default function AdminKajianPage() {
       if (!res.ok) throw new Error(data?.error || "Gagal memuat kajian");
       setItems(Array.isArray(data.items) ? data.items : []);
       setOccurrences(Array.isArray(data.occurrences) ? data.occurrences : []);
+      setHolidayOccurrences(
+        Array.isArray(data.holidayOccurrences) ? data.holidayOccurrences : []
+      );
 
       const petugasData = await pRes.json().catch(() => ({}));
       if (!pRes.ok) {
@@ -298,7 +307,7 @@ export default function AdminKajianPage() {
     }
   }
 
-  function openReschedule(target: RescheduleTarget, currentStart: string) {
+  function openReschedule(target: OccurrenceTarget, currentStart: string) {
     setRescheduleTarget(target);
     setNewStart(toLocalInput(currentStart));
     setNewNote("");
@@ -336,6 +345,47 @@ export default function AdminKajianPage() {
       toast.error(e instanceof Error ? e.message : "Gagal memindahkan jadwal");
     } finally {
       setMoving(false);
+    }
+  }
+
+  /** Sekali klik: liburkan atau batalkan libur pada tanggal tersebut. */
+  async function toggleHoliday(
+    kajianId: string,
+    occurrenceDate: string,
+    isHoliday: boolean
+  ) {
+    const key = `${kajianId}@${occurrenceDate}`;
+    setTogglingHoliday(key);
+    try {
+      const res = await fetch(
+        `/api/kajian/${kajianId}/reschedule` +
+          (isHoliday
+            ? ""
+            : `?occurrenceDate=${encodeURIComponent(occurrenceDate)}`),
+        {
+          method: isHoliday ? "POST" : "DELETE",
+          headers: isHoliday ? { "Content-Type": "application/json" } : undefined,
+          body: isHoliday
+            ? JSON.stringify({
+                occurrenceDate,
+                isHoliday: true,
+                note: "Diliburkan",
+              })
+            : undefined,
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data.error || (isHoliday ? "Gagal meliburkan" : "Gagal membatalkan libur")
+        );
+      }
+      toast.success(isHoliday ? "Kajian diliburkan" : "Libur dibatalkan");
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal memperbarui libur");
+    } finally {
+      setTogglingHoliday(null);
     }
   }
 
@@ -401,7 +451,7 @@ export default function AdminKajianPage() {
       <PageHeader
         icon={BookMarked}
         title="Jadwal Kajian"
-        description="Kelola kajian rutin mingguan, kajian insidentil, dan pemindahan jadwal yang tampil di web serta TV masjid."
+        description="Kelola kajian rutin mingguan, kajian insidentil, libur per pertemuan, dan pemindahan jadwal yang tampil di web serta TV masjid."
       />
 
       <Card className="mb-6">
@@ -573,6 +623,11 @@ export default function AdminKajianPage() {
               (o) => o.kajianId === item.id
             );
             const oneOffOccurrenceDate = ymdWib(item.startDateTime);
+            const oneOffHoliday = holidayOccurrences.some(
+              (h) =>
+                h.kajianId === item.id &&
+                h.occurrenceDate === oneOffOccurrenceDate
+            );
 
             return (
               <Card
@@ -673,10 +728,20 @@ export default function AdminKajianPage() {
                                     <span className="font-semibold">
                                       {formatDateTime(o.startDateTime)}
                                     </span>
-                                    {o.isException && (
+                                    {o.isHoliday && (
+                                      <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                        Libur pekan ini
+                                      </span>
+                                    )}
+                                    {o.isException && !o.isHoliday && (
                                       <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                                         Dipindahkan dari{" "}
                                         {formatDateOnly(o.occurrenceDate)}
+                                      </span>
+                                    )}
+                                    {o.kajianType === "LIBUR" && !o.isHoliday && (
+                                      <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                        Libur
                                       </span>
                                     )}
                                     {o.exceptionNote && (
@@ -686,22 +751,71 @@ export default function AdminKajianPage() {
                                     )}
                                   </div>
                                   <div className="flex gap-1.5">
-                                    {o.isException && (
+                                    {o.isHoliday ? (
                                       <Button
-                                        variant="ghost"
+                                        variant="secondary"
+                                        disabled={
+                                          togglingHoliday ===
+                                          `${item.id}@${o.occurrenceDate}`
+                                        }
                                         onClick={() =>
-                                          restoreOccurrence(
+                                          toggleHoliday(
                                             item.id,
-                                            o.occurrenceDate
+                                            o.occurrenceDate,
+                                            false
                                           )
                                         }
                                       >
-                                        <RotateCcw className="h-3.5 w-3.5" />
-                                        Kembalikan
+                                        <CalendarOff className="h-3.5 w-3.5" />
+                                        {togglingHoliday ===
+                                        `${item.id}@${o.occurrenceDate}`
+                                          ? "Memproses..."
+                                          : "Batalkan Libur"}
                                       </Button>
+                                    ) : (
+                                      <>
+                                        {o.kajianType !== "LIBUR" && (
+                                          <Button
+                                            variant="secondary"
+                                            disabled={
+                                              togglingHoliday ===
+                                              `${item.id}@${o.occurrenceDate}`
+                                            }
+                                            onClick={() =>
+                                              toggleHoliday(
+                                                item.id,
+                                                o.occurrenceDate,
+                                                true
+                                              )
+                                            }
+                                          >
+                                            <CalendarOff className="h-3.5 w-3.5" />
+                                            {togglingHoliday ===
+                                            `${item.id}@${o.occurrenceDate}`
+                                              ? "Memproses..."
+                                              : "Libur"}
+                                          </Button>
+                                        )}
+                                        {o.isException && (
+                                          <Button
+                                            variant="ghost"
+                                            onClick={() =>
+                                              restoreOccurrence(
+                                                item.id,
+                                                o.occurrenceDate
+                                              )
+                                            }
+                                          >
+                                            <RotateCcw className="h-3.5 w-3.5" />
+                                            Kembalikan
+                                          </Button>
+                                        )}
+                                      </>
                                     )}
                                     <Button
-                                      variant="secondary"
+                                      variant="ghost"
+                                      title="Pindahkan jadwal"
+                                      aria-label="Pindahkan jadwal"
                                       onClick={() =>
                                         openReschedule(
                                           {
@@ -716,7 +830,6 @@ export default function AdminKajianPage() {
                                       }
                                     >
                                       <CalendarClock className="h-3.5 w-3.5" />
-                                      Pindahkan
                                     </Button>
                                   </div>
                                 </div>
@@ -731,9 +844,61 @@ export default function AdminKajianPage() {
                       </div>
                     ) : (
                       <div className="mt-3 space-y-2">
+                        {(oneOffHoliday || item.kajianType === "LIBUR") && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            Libur
+                          </span>
+                        )}
                         <div className="flex flex-wrap gap-1.5">
+                          {oneOffHoliday ? (
+                            <Button
+                              variant="secondary"
+                              disabled={
+                                togglingHoliday ===
+                                `${item.id}@${oneOffOccurrenceDate}`
+                              }
+                              onClick={() =>
+                                toggleHoliday(
+                                  item.id,
+                                  oneOffOccurrenceDate,
+                                  false
+                                )
+                              }
+                            >
+                              <CalendarOff className="h-3.5 w-3.5" />
+                              {togglingHoliday ===
+                              `${item.id}@${oneOffOccurrenceDate}`
+                                ? "Memproses..."
+                                : "Batalkan Libur"}
+                            </Button>
+                          ) : (
+                            item.kajianType !== "LIBUR" && (
+                              <Button
+                                variant="secondary"
+                                disabled={
+                                  togglingHoliday ===
+                                  `${item.id}@${oneOffOccurrenceDate}`
+                                }
+                                onClick={() =>
+                                  toggleHoliday(
+                                    item.id,
+                                    oneOffOccurrenceDate,
+                                    true
+                                  )
+                                }
+                              >
+                                <CalendarOff className="h-3.5 w-3.5" />
+                                {togglingHoliday ===
+                                `${item.id}@${oneOffOccurrenceDate}`
+                                  ? "Memproses..."
+                                  : "Libur"}
+                              </Button>
+                            )
+                          )}
                           <Button
-                            variant="secondary"
+                            variant="ghost"
+                            title="Pindahkan jadwal"
+                            aria-label="Pindahkan jadwal"
                             onClick={() =>
                               openReschedule(
                                 {
@@ -746,7 +911,6 @@ export default function AdminKajianPage() {
                             }
                           >
                             <CalendarClock className="h-3.5 w-3.5" />
-                            Pindahkan
                           </Button>
                           {item.rescheduledFrom && (
                             <Button

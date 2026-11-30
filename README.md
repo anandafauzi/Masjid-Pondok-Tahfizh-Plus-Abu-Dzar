@@ -19,8 +19,10 @@ khatib Jumat, kajian, countdown adzan–iqamah, dan panel admin lengkap.
   pengaturan masjid, pengguna (khusus Super Admin), dan log aktivitas.
 - **Jadwal kajian tetap**: kajian rutin mingguan cukup dibuat sekali (acuan
   hari dan jam), lalu tampil otomatis setiap pekan tanpa input tanggal ulang.
-  Satu pertemuan dapat dipindahkan ke hari/jam lain tanpa mengubah pekan
-  lainnya, dan dapat dikembalikan ke jadwal semula.
+  Satu pertemuan dapat dipindahkan ke hari/jam lain **atau diliburkan** tanpa
+  mengubah pekan lainnya, dan dapat dikembalikan ke jadwal semula. Kajian juga
+  bisa dibuat sebagai **Libur** penuh (jenis kajian) bila seluruh serinya
+  tidak ada.
 - **Pengingat Email terjadwal**: pengingat otomatis lewat Resend ke imam dan
   khatib Jumat. Offset H- dan jam kirim WIB, serta template imam/khatib, bisa
   diubah admin; muadzin tidak menerima email. Tersedia pratinjau langsung,

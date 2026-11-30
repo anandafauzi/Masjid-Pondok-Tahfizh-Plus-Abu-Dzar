@@ -140,6 +140,63 @@ describe("generateKajianOccurrences", () => {
     );
   });
 
+  it("meliburkan satu pertemuan saja tanpa mengubah pekan lain", () => {
+    const result = generateKajianOccurrences(
+      schedule(),
+      [
+        exception({
+          newStartDateTime: null,
+          isHoliday: true,
+          note: "Libur hari raya",
+        }),
+      ],
+      new Date("2026-01-01T00:00:00.000Z"),
+      { maxOccurrences: 3 }
+    );
+
+    expect(result.map((item) => item.kajianType)).toEqual([
+      "REGULAR",
+      "LIBUR",
+      "REGULAR",
+    ]);
+    const libur = result[1];
+    expect(libur.occurrenceDate).toBe("2026-01-14");
+    expect(libur.startDateTime.toISOString()).toBe("2026-01-14T11:00:00.000Z");
+    expect(libur.endDateTime?.toISOString()).toBe("2026-01-14T13:00:00.000Z");
+    expect(libur.isException).toBe(true);
+    expect(libur.isHoliday).toBe(true);
+    expect(libur.exceptionNote).toBe("Libur hari raya");
+
+    expect(result[0].isHoliday).toBe(false);
+    expect(result[2].isHoliday).toBe(false);
+    expect(result[2].startDateTime.toISOString()).toBe(
+      "2026-01-21T11:00:00.000Z"
+    );
+  });
+
+  it("mengganti pengecualian pindah menjadi libur", () => {
+    const result = generateKajianOccurrences(
+      schedule(),
+      [
+        exception({
+          newStartDateTime: new Date("2026-01-16T11:00:00.000Z"),
+          isHoliday: true,
+        }),
+      ],
+      new Date("2026-01-01T00:00:00.000Z"),
+      { maxOccurrences: 2 }
+    );
+
+    expect(result[1]).toMatchObject({
+      kajianType: "LIBUR",
+      isHoliday: true,
+      isException: true,
+    });
+    expect(result[1].startDateTime.toISOString()).toBe(
+      "2026-01-14T11:00:00.000Z"
+    );
+  });
+
   it("mempertahankan durasi saat pertemuan dipindahkan", () => {
     const result = generateKajianOccurrences(
       schedule(),
@@ -181,6 +238,36 @@ describe("generateKajianOccurrences", () => {
         new Date("2026-01-11T00:00:00.000Z")
       )
     ).toHaveLength(0);
+  });
+
+  it("meliburkan kajian sekali-sekali tanpa mengubah jenis aslinya", () => {
+    const oneOff = schedule({
+      isRecurring: false,
+      recurrenceDay: null,
+      kajianType: "KHUSUS",
+      audience: "Asatidz",
+    });
+    const result = generateKajianOccurrences(
+      oneOff,
+      [
+        exception({
+          occurrenceDate: new Date("2026-01-07T00:00:00.000Z"),
+          newStartDateTime: null,
+          isHoliday: true,
+          note: "Libur hari raya",
+        }),
+      ],
+      new Date("2026-01-01T00:00:00.000Z")
+    );
+
+    expect(result[0]).toMatchObject({
+      id: "kajian-1",
+      kajianType: "LIBUR",
+      audience: "Asatidz",
+      isHoliday: true,
+      isException: true,
+      exceptionNote: "Libur hari raya",
+    });
   });
 
   it("menandai kajian sekali-sekali yang pernah dipindahkan", () => {
@@ -240,6 +327,24 @@ describe("buildKajianOccurrences", () => {
     });
 
     expect(result).toHaveLength(0);
+  });
+
+  it("meneruskan status libur per pertemuan ke daftar gabungan", () => {
+    const result = buildKajianOccurrences({
+      rows: [schedule()],
+      exceptions: [
+        exception({ newStartDateTime: null, isHoliday: true }),
+      ],
+      from: new Date("2026-01-01T00:00:00.000Z"),
+      take: 3,
+    });
+
+    expect(result[1]).toMatchObject({
+      id: "kajian-1@2026-01-14",
+      kajianType: "LIBUR",
+      isHoliday: true,
+    });
+    expect(result[0].isHoliday).toBe(false);
   });
 
   it("meneruskan jenis libur dan kajian khusus ke pertemuan", () => {

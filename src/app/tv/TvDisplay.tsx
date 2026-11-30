@@ -1471,8 +1471,18 @@ export function TvDisplay({
                       <BookOpen className="h-4 w-4 text-[#2d946e]" />
                       <span>Kajian &amp; Majelis Taklim</span>
                     </div>
-                    <span className="rounded-full bg-[#2d946e] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
-                      Terbuka
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm ${
+                        data.kajian.length > 0 &&
+                        data.kajian.every((k) => k.kajianType === "LIBUR")
+                          ? "bg-amber-600"
+                          : "bg-[#2d946e]"
+                      }`}
+                    >
+                      {data.kajian.length > 0 &&
+                      data.kajian.every((k) => k.kajianType === "LIBUR")
+                        ? "Libur"
+                        : "Terbuka"}
                     </span>
                   </div>
 

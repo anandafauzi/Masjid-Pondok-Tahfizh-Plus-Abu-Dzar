@@ -24,12 +24,13 @@ function durationMs(start: Date, end: Date | null): number | null {
 }
 
 /**
- * Pindahkan satu pertemuan kajian ke hari/jam lain.
+ * Ubah satu pertemuan kajian tanpa mengubah jadwal pekan lainnya.
  *
- * - Jadwal tetap: menyimpan pengecualian untuk tanggal pertemuan tersebut,
- *   pekan lainnya tidak berubah.
- * - Kajian sekali-sekali: tanggal/jam baris kajian langsung diubah dan
- *   tanggal aslinya dicatat pada `rescheduledFrom`.
+ * - `isHoliday: true`: liburkan pertemuan pada tanggal tersebut.
+ * - Selain itu: pindahkan pertemuan ke hari/jam lain.
+ * - Kajian sekali-sekali: perpindahan mengubah baris kajian dan mencatat
+ *   tanggal asli di `rescheduledFrom`; libur disimpan sebagai pengecualian
+ *   agar jenis aslinya tetap dipertahankan.
  */
 export async function POST(
   request: NextRequest,
@@ -45,22 +46,66 @@ export async function POST(
     const existing = await prisma.kajianSchedule.findUnique({ where: { id } });
     if (!existing) return notFound("Kajian tidak ditemukan");
 
+    const note =
+      body.note !== undefined && body.note !== null && String(body.note).trim()
+        ? String(body.note).trim()
+        : null;
+    const isHoliday = body.isHoliday === true;
+
+    // Kajian sekali-sekali juga bisa diliburkan lewat pengecualian, sehingga
+    // jenis aslinya (REGULAR/KHUSUS) tetap tersimpan saat dikembalikan.
+    if (isHoliday && !existing.isRecurring) {
+      const occurrenceDate = parseDateOnly(ymdWib(existing.startDateTime));
+      if (!occurrenceDate) return badRequest("Tanggal kajian tidak valid");
+
+      const item = await prisma.kajianException.upsert({
+        where: {
+          kajianId_occurrenceDate: { kajianId: id, occurrenceDate },
+        },
+        create: {
+          kajianId: id,
+          occurrenceDate,
+          newStartDateTime: null,
+          newEndDateTime: null,
+          isHoliday: true,
+          note,
+        },
+        update: {
+          newStartDateTime: null,
+          newEndDateTime: null,
+          isHoliday: true,
+          note,
+        },
+      });
+
+      await writeAudit({
+        adminId: user.id,
+        action: "HOLIDAY_KAJIAN",
+        entityType: "KajianException",
+        entityId: item.id,
+        changeSummary: `Meliburkan kajian "${existing.title}" pada ${dateOnlyToString(
+          occurrenceDate
+        )}`,
+      });
+
+      revalidateAllAppPaths();
+      return ok(item, 201);
+    }
+
     const newStart = new Date(body.newStartDateTime);
-    if (!body.newStartDateTime || Number.isNaN(newStart.getTime())) {
+    if (
+      !isHoliday &&
+      (!body.newStartDateTime || Number.isNaN(newStart.getTime()))
+    ) {
       return badRequest("Waktu baru tidak valid");
     }
     const explicitEnd =
-      body.newEndDateTime !== undefined && body.newEndDateTime !== null
+      !isHoliday && body.newEndDateTime !== undefined && body.newEndDateTime !== null
         ? new Date(body.newEndDateTime)
         : null;
     if (explicitEnd && Number.isNaN(explicitEnd.getTime())) {
       return badRequest("Waktu selesai baru tidak valid");
     }
-
-    const note =
-      body.note !== undefined && body.note !== null && String(body.note).trim()
-        ? String(body.note).trim()
-        : null;
 
     if (!existing.isRecurring) {
       const duration = durationMs(existing.startDateTime, existing.endDateTime);
@@ -68,6 +113,15 @@ export async function POST(
         explicitEnd ?? (duration !== null ? new Date(newStart.getTime() + duration) : null);
       if (newEnd && newEnd.getTime() < newStart.getTime()) {
         return badRequest("Waktu selesai tidak boleh sebelum waktu mulai");
+      }
+
+      // Memindahkan kajian yang sedang diliburkan juga menghapus status
+      // liburnya, agar tidak ada pengecualian yang tersisa di tanggal lama.
+      const oldYmd = parseDateOnly(ymdWib(existing.startDateTime));
+      if (oldYmd) {
+        await prisma.kajianException.deleteMany({
+          where: { kajianId: id, occurrenceDate: oldYmd },
+        });
       }
 
       const item = await prisma.kajianSchedule.update({
@@ -118,8 +172,11 @@ export async function POST(
 
     const duration = durationMs(existing.startDateTime, existing.endDateTime);
     const newEnd =
-      explicitEnd ?? (duration !== null ? new Date(newStart.getTime() + duration) : null);
-    if (newEnd && newEnd.getTime() < newStart.getTime()) {
+      explicitEnd ??
+      (!isHoliday && duration !== null
+        ? new Date(newStart.getTime() + duration)
+        : null);
+    if (!isHoliday && newEnd && newEnd.getTime() < newStart.getTime()) {
       return badRequest("Waktu selesai tidak boleh sebelum waktu mulai");
     }
 
@@ -130,25 +187,29 @@ export async function POST(
       create: {
         kajianId: id,
         occurrenceDate,
-        newStartDateTime: newStart,
-        newEndDateTime: newEnd,
+        newStartDateTime: isHoliday ? null : newStart,
+        newEndDateTime: isHoliday ? null : newEnd,
+        isHoliday,
         note,
       },
       update: {
-        newStartDateTime: newStart,
-        newEndDateTime: newEnd,
+        newStartDateTime: isHoliday ? null : newStart,
+        newEndDateTime: isHoliday ? null : newEnd,
+        isHoliday,
         note,
       },
     });
 
     await writeAudit({
       adminId: user.id,
-      action: "RESCHEDULE_KAJIAN",
+      action: isHoliday ? "HOLIDAY_KAJIAN" : "RESCHEDULE_KAJIAN",
       entityType: "KajianException",
       entityId: item.id,
-      changeSummary: `Memindahkan kajian "${existing.title}" dari ${occurrenceYmd} ke ${dateOnlyToString(
-        newStart
-      )}`,
+      changeSummary: isHoliday
+        ? `Meliburkan kajian "${existing.title}" pada ${occurrenceYmd}`
+        : `Memindahkan kajian "${existing.title}" dari ${occurrenceYmd} ke ${dateOnlyToString(
+            newStart
+          )}`,
     });
 
     revalidateAllAppPaths();
@@ -179,8 +240,28 @@ export async function DELETE(
     if (!existing) return notFound("Kajian tidak ditemukan");
 
     if (!existing.isRecurring) {
+      // Kajian sekali-sekali yang diliburkan menyimpan pengecualian bertanggal
+      // waktu kajian saat ini (bukan tanggal aslinya bila pernah dipindahkan).
+      const currentYmd = parseDateOnly(ymdWib(existing.startDateTime));
+      if (currentYmd) {
+        const deletedHoliday = await prisma.kajianException.deleteMany({
+          where: { kajianId: id, occurrenceDate: currentYmd },
+        });
+        if (deletedHoliday.count > 0) {
+          await writeAudit({
+            adminId: user.id,
+            action: "RESTORE_KAJIAN",
+            entityType: "KajianException",
+            entityId: `${id}@${dateOnlyToString(currentYmd)}`,
+            changeSummary: `Mengembalikan kajian "${existing.title}" dari libur`,
+          });
+          revalidateAllAppPaths();
+          return ok({ success: true });
+        }
+      }
+
       if (!existing.rescheduledFrom) {
-        return notFound("Kajian ini tidak sedang dipindahkan");
+        return notFound("Kajian ini tidak sedang dipindahkan atau diliburkan");
       }
       const duration = durationMs(existing.startDateTime, existing.endDateTime);
       const restoredStart = existing.rescheduledFrom;
@@ -217,7 +298,7 @@ export async function DELETE(
       where: { kajianId: id, occurrenceDate },
     });
     if (deleted.count === 0) {
-      return notFound("Pertemuan ini tidak sedang dipindahkan");
+      return notFound("Pertemuan ini tidak sedang dipindahkan atau diliburkan");
     }
 
     await writeAudit({

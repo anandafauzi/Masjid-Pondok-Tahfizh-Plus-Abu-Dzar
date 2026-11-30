@@ -250,6 +250,8 @@ model KajianException {
   occurrenceDate   DateTime @db.Date
   newStartDateTime DateTime?
   newEndDateTime   DateTime?
+  // Liburkan hanya pertemuan ini; pekan lain pada jadwal tetap tidak berubah.
+  isHoliday        Boolean   @default(false)
   note             String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
