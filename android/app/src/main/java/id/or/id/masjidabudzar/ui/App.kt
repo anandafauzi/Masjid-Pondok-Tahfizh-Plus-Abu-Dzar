@@ -2260,7 +2260,6 @@ private fun InfoScreen(
     onCheckUpdate: () -> Unit,
     onUpdate: () -> Unit,
 ) {
-    val now = bundle.now()
     val context = LocalContext.current
 
     Scaffold(
@@ -2358,66 +2357,6 @@ private fun InfoScreen(
                     DonationCard(donation)
                     Spacer(Modifier.height(14.dp))
                 }
-            }
-
-            item {
-                SectionCard(title = "Agenda Kajian Pekan Ini") {
-                    val kajian = kajianWeekItems(bundle.primary?.kajian.orEmpty(), now)
-                    if (kajian.isEmpty()) {
-                        Text("Belum ada agenda kajian terjadwal.", fontSize = 13.5.sp, color = AppColors.Muted)
-                    } else {
-                        kajian.forEachIndexed { index, item ->
-                            if (index > 0) {
-                                Spacer(Modifier.height(10.dp))
-                                GoldRule()
-                                Spacer(Modifier.height(10.dp))
-                            }
-                            Text(
-                                item.title,
-                                fontSize = 15.sp,
-                                color = AppColors.Ink,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            val speaker = item.speakerName.trim()
-                            val speakerLabel = if (
-                                speaker.isEmpty() ||
-                                speaker.equals("libur", ignoreCase = true)
-                            ) {
-                                "Pemateri belum dijadwalkan"
-                            } else {
-                                speaker
-                            }
-                            val detail = listOf(speakerLabel, item.location)
-                                .filter { it.isNotBlank() }
-                                .joinToString(" · ")
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                "${kajianScheduleLabel(item.startDateTime, now)} · $detail",
-                                fontSize = 13.sp,
-                                color = AppColors.Muted,
-                            )
-                            val topic = item.bookOrTopic?.trim().orEmpty()
-                            if (topic.isNotEmpty()) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    topic,
-                                    fontSize = 12.5.sp,
-                                    color = AppColors.Muted,
-                                )
-                            }
-                            if (item.kajianType == "LIBUR") {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    "Kajian diliburkan",
-                                    fontSize = 12.sp,
-                                    color = AppColors.GoldDeep,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
             }
 
             item {

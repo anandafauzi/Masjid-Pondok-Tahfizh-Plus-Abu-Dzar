@@ -168,16 +168,18 @@ kemampuan native:
 ### Merilis versi Android baru
 
 1. Naikkan `versionCode` dan `versionName` di
-   `android/app/build.gradle.kts` (mis. `34` → `35`, `2.7.6` → `2.7.7`).
-2. Commit perubahan, lalu push tag:
+   `android/app/build.gradle.kts` (mis. `35` → `36`, `2.7.7` → `2.7.8`).
+2. Sesuaikan teks `notes` pada step **Prepare update manifest** di
+   `.github/workflows/build-apk.yml` agar pengguna tahu isi pembaruan.
+3. Commit perubahan, lalu push tag:
    ```bash
    git push origin main
    git tag android-v2.7.7
    git push origin android-v2.7.7
    ```
-3. Workflow **Build Android APK** akan membangun APK signed, membuat GitHub
+4. Workflow **Build Android APK** akan membangun APK signed, membuat GitHub
    Release, dan mengunggah `app-release.apk` + `latest.json`.
-4. Aplikasi versi lama akan menawarkan pembaruan otomatis pada pengecekan
+5. Aplikasi versi lama akan menawarkan pembaruan otomatis pada pengecekan
    berikutnya.
 
 Build APK debug/lokal (butuh JDK 17 dan Android SDK):

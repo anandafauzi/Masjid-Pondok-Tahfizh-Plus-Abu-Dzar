@@ -110,7 +110,7 @@ jobs:
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
-            "notes": "Kajian yang diliburkan tetap menampilkan pemateri dan tema. Pembaruan kini bisa diunduh langsung dari dalam aplikasi."
+            "notes": "Jadwal kajian kini hanya tampil di Beranda; tab Info difokuskan untuk profil masjid dan pengaturan."
           }
           EOF
           cat latest.json
