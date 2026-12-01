@@ -20,6 +20,7 @@ import {
   CalendarCheck,
   Check,
   Copy,
+  MonitorPlay,
   Moon,
   Pencil,
   Plus,
@@ -35,6 +36,7 @@ import { isPrayerName, normalizePrayerName } from "@/utils/constants";
 import { PetugasItem } from "@/types/petugas";
 import { ScheduleExportActions } from "@/components/schedule-export-actions";
 import { PetugasSelect } from "@/components/admin/petugas-select";
+import { TarawihTvPreview } from "@/components/admin/tarawih-tv-preview";
 import { dateOnlyToString } from "@/lib/datetime";
 import { tarawihImamLabel } from "@/lib/tarawih";
 
@@ -92,6 +94,9 @@ export default function AdminImamPage() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [tarawih, setTarawih] = useState<Tarawih[]>([]);
   const [petugas, setPetugas] = useState<PetugasItem[]>([]);
+  const [mosqueName, setMosqueName] = useState(
+    "Masjid Pondok Tahfizh Plus Abu Dzar"
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [ordering, setOrdering] = useState(false);
@@ -121,7 +126,7 @@ export default function AdminImamPage() {
 
   async function load() {
     try {
-      const [w, r, s, p, t] = await Promise.all([
+      const [w, r, s, p, t, m] = await Promise.all([
         fetch("/api/imam-weekly", { cache: "no-store" }),
         fetch("/api/imam-rolling", { cache: "no-store" }),
         fetch("/api/imam-schedules", { cache: "no-store" }),
@@ -130,6 +135,7 @@ export default function AdminImamPage() {
           `/api/tarawih-schedules?from=${ymdOffset(-30)}&to=${ymdOffset(365)}`,
           { cache: "no-store" }
         ),
+        fetch("/api/mosque-settings", { cache: "no-store" }),
       ]);
       if (!w.ok || !r.ok || !s.ok || !p.ok || !t.ok) {
         throw new Error("Gagal memuat data imam");
@@ -139,6 +145,14 @@ export default function AdminImamPage() {
       setSchedules(await s.json());
       setPetugas(await p.json());
       setTarawih(await t.json());
+      // Nama masjid hanya dipakai oleh pratinjau layar TV; kegagalan di sini
+      // tidak boleh menghalangi pengelolaan jadwal.
+      if (m.ok) {
+        const settings = (await m.json()) as { mosqueName?: string } | null;
+        if (settings?.mosqueName?.trim()) {
+          setMosqueName(settings.mosqueName.trim());
+        }
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Gagal memuat data imam");
     } finally {
@@ -1128,6 +1142,23 @@ export default function AdminImamPage() {
                   Batal
                 </Button>
               )}
+            </div>
+          </Card>
+
+          <Card className="min-w-0 border-[#ded5c4] bg-[#fdfbf7]">
+            <SectionHeading
+              icon={MonitorPlay}
+              title="Pratinjau Layar TV"
+              description="Tampilan slide Imam Tarawih di layar TV, mengikuti isian formulir di atas termasuk yang belum disimpan."
+            />
+            <div className="mx-auto w-full max-w-3xl">
+              <TarawihTvPreview
+                mosqueName={mosqueName}
+                date={tarawihDate}
+                imamName={tarawihImam}
+                imamName2={tarawihTwoImams ? tarawihImam2 : null}
+                notes={tarawihNotes}
+              />
             </div>
           </Card>
 
