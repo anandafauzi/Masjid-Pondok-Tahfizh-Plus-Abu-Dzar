@@ -149,12 +149,10 @@ fun MasjidApp(
     var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var updateChecking by remember { mutableStateOf(false) }
     var updateChecked by remember { mutableStateOf(false) }
-    var updateDownloading by remember { mutableStateOf(false) }
-    var updateProgress by remember { mutableStateOf<Int?>(null) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
 
     fun checkForUpdate() {
-        if (updateChecking || updateDownloading) return
+        if (updateChecking) return
         updateChecking = true
         updateMessage = null
         scope.launch {
@@ -164,28 +162,12 @@ fun MasjidApp(
         }
     }
 
-    fun installUpdate() {
+    // Unduhan dan pemasangan dilakukan browser, bukan aplikasi ini. Play
+    // Protect memblokir aplikasi non-Play yang memasang APK sendiri.
+    fun openUpdateDownload() {
         val info = updateInfo ?: return
-        if (updateDownloading) return
-        if (!AppUpdater.canInstall(context)) {
-            AppUpdater.requestInstallPermission(context)
-            updateMessage = "Izinkan pemasangan aplikasi dari sumber ini, lalu ketuk Perbarui lagi."
-            return
-        }
-        updateDownloading = true
-        updateProgress = null
-        updateMessage = null
-        scope.launch {
-            val file = AppUpdater.download(context, info) { updateProgress = it }
-            updateDownloading = false
-            updateProgress = null
-            if (file == null) {
-                updateMessage = "Gagal mengunduh pembaruan. Periksa koneksi internet."
-                return@launch
-            }
-            if (!AppUpdater.install(context, file)) {
-                updateMessage = "Installer tidak bisa dibuka. Coba ketuk Perbarui lagi."
-            }
+        if (!AppUpdater.openDownload(context, info)) {
+            updateMessage = "Browser tidak bisa dibuka. Unduh APK dari halaman rilis GitHub masjid."
         }
     }
 
@@ -268,10 +250,8 @@ fun MasjidApp(
                             stateHolder = countdown,
                             onRefresh = { viewModel.refresh() },
                             updateInfo = updateInfo,
-                            updateDownloading = updateDownloading,
-                            updateProgress = updateProgress,
                             updateMessage = updateMessage,
-                            onUpdate = { installUpdate() },
+                            onUpdate = { openUpdateDownload() },
                         )
                         "schedule" -> ScheduleScreen(
                             bundle = bundle,
@@ -296,11 +276,9 @@ fun MasjidApp(
                             updateInfo = updateInfo,
                             updateChecking = updateChecking,
                             updateChecked = updateChecked,
-                            updateDownloading = updateDownloading,
-                            updateProgress = updateProgress,
                             updateMessage = updateMessage,
                             onCheckUpdate = { checkForUpdate() },
-                            onUpdate = { installUpdate() },
+                            onUpdate = { openUpdateDownload() },
                         )
                     }
                 }
@@ -694,8 +672,6 @@ private fun HomeScreen(
     stateHolder: State<CountdownState?>,
     onRefresh: () -> Unit,
     updateInfo: AppUpdateInfo?,
-    updateDownloading: Boolean,
-    updateProgress: Int?,
     updateMessage: String?,
     onUpdate: () -> Unit,
 ) {
@@ -734,8 +710,6 @@ private fun HomeScreen(
                 item {
                     UpdateAvailableCard(
                         info = info,
-                        downloading = updateDownloading,
-                        progress = updateProgress,
                         message = updateMessage,
                         onUpdate = onUpdate,
                     )
@@ -966,8 +940,6 @@ private fun HomeScreen(
 @Composable
 private fun UpdateAvailableCard(
     info: AppUpdateInfo,
-    downloading: Boolean,
-    progress: Int?,
     message: String?,
     onUpdate: () -> Unit,
 ) {
@@ -1008,6 +980,12 @@ private fun UpdateAvailableCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "APK diunduh lewat browser, lalu dipasang dari notifikasi unduhan.",
+                    fontSize = 11.5.sp,
+                    color = AppColors.Muted,
+                )
                 if (!message.isNullOrBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -1024,17 +1002,12 @@ private fun UpdateAvailableCard(
                 modifier = Modifier
                     .pressScale(press)
                     .clickable(
-                        enabled = !downloading,
                         interactionSource = press,
                         indication = null,
                     ) { onUpdate() },
             ) {
                 Text(
-                    text = when {
-                        downloading && progress != null -> "$progress%"
-                        downloading -> "Mengunduh…"
-                        else -> "Perbarui"
-                    },
+                    text = "Unduh",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
@@ -2445,8 +2418,6 @@ private fun InfoScreen(
     updateInfo: AppUpdateInfo?,
     updateChecking: Boolean,
     updateChecked: Boolean,
-    updateDownloading: Boolean,
-    updateProgress: Int?,
     updateMessage: String?,
     onCheckUpdate: () -> Unit,
     onUpdate: () -> Unit,
@@ -2782,13 +2753,22 @@ private fun InfoScreen(
                             Text(
                                 when {
                                     updateChecking -> "Memeriksa pembaruan…"
-                                    updateInfo != null -> "Tersedia versi ${updateInfo.versionName}"
+                                    updateInfo != null -> "Tersedia versi ${updateInfo.versionName} · unduh lewat browser"
                                     !updateChecked -> "Ketuk Cek untuk memeriksa versi terbaru"
                                     else -> "Aplikasi sudah versi terbaru"
                                 },
                                 fontSize = 12.5.sp,
                                 color = if (updateInfo != null) AppColors.GoldDeep else AppColors.Muted,
                             )
+                            if (updateInfo != null) {
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    "Play Protect memblokir aplikasi yang memasang APK sendiri, " +
+                                        "jadi unduhan dibuka di browser. Setelah selesai, buka file APK.",
+                                    fontSize = 11.5.sp,
+                                    color = AppColors.Muted,
+                                )
+                            }
                             if (!updateMessage.isNullOrBlank()) {
                                 Spacer(Modifier.height(3.dp))
                                 Text(
@@ -2807,7 +2787,7 @@ private fun InfoScreen(
                             modifier = Modifier
                                 .pressScale(press)
                                 .clickable(
-                                    enabled = !updateChecking && !updateDownloading,
+                                    enabled = !updateChecking,
                                     interactionSource = press,
                                     indication = null,
                                 ) {
@@ -2816,9 +2796,7 @@ private fun InfoScreen(
                         ) {
                             Text(
                                 text = when {
-                                    updateDownloading && updateProgress != null -> "$updateProgress%"
-                                    updateDownloading -> "Mengunduh…"
-                                    updateInfo != null -> "Perbarui"
+                                    updateInfo != null -> "Unduh"
                                     updateChecking -> "Memeriksa…"
                                     else -> "Cek"
                                 },

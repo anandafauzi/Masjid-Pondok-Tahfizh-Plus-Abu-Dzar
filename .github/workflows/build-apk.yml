@@ -110,7 +110,7 @@ jobs:
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
-            "notes": "Jadwal Imam Tarawih sebulan kini tersedia di tab Petugas aplikasi Android, di samping kartu Imam Tarawih malam ini di Beranda."
+            "notes": "Pembaruan kini diunduh lewat browser agar tidak diblokir Play Protect. Jadwal Imam Tarawih sebulan tetap tersedia di tab Petugas."
           }
           EOF
           cat latest.json
