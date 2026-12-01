@@ -110,7 +110,7 @@ jobs:
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
-            "notes": "Imam Tarawih malam ini kini tampil otomatis di Beranda dan tab Petugas selama Ramadan."
+            "notes": "Imam Tarawih kini tampil sejak malam sebelum 1 Ramadhan, di Beranda dan tab Petugas. Penulisan Ramadhan diseragamkan di seluruh aplikasi."
           }
           EOF
           cat latest.json

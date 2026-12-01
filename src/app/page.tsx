@@ -343,7 +343,7 @@ export default async function Home() {
                 })}
               </div>
 
-              {bundle.isRamadan && bundle.tarawihToday && (
+              {bundle.tarawihToday && (
                 <div className="mt-3 grid grid-cols-[80px_1fr] sm:grid-cols-[100px_1fr] items-center gap-3 rounded-xl border border-emerald-300 bg-emerald-50/80 p-3">
                   <div className="flex items-center gap-1.5">
                     <span className="inline-block rounded-md bg-emerald-600/10 px-2 py-1 text-xs font-black uppercase text-emerald-700 border border-emerald-600/20">

@@ -9,7 +9,7 @@ import {
   getTarawihSchedulesBetween,
   nextFriday,
 } from "@/lib/schedule-data";
-import { isRamadanDate } from "@/lib/ramadan";
+import { isTarawihNight } from "@/lib/ramadhan";
 import { tarawihImamLabel } from "@/lib/tarawih";
 import { getMosqueSettings } from "@/lib/settings";
 import { resolveRolling } from "@/lib/rolling";
@@ -43,10 +43,11 @@ export default async function JadwalImamPage() {
   const tarawihByDate = new Map(
     tarawihRows.map((row) => [dateOnlyToString(row.scheduleDate), row])
   );
+  // Tarawih berlangsung pada malam hari, termasuk malam sebelum 1 Ramadhan.
   const tarawihForDate = (key: string) =>
-    isRamadanDate(key) ? (tarawihByDate.get(key) ?? null) : null;
-  const hasRamadanDates = [...tarawihByDate.keys()].some((key) =>
-    isRamadanDate(key)
+    isTarawihNight(key) ? (tarawihByDate.get(key) ?? null) : null;
+  const hasTarawihDates = [...tarawihByDate.keys()].some((key) =>
+    isTarawihNight(key)
   );
 
   const grouped = new Map<string, typeof schedules>();
@@ -73,7 +74,7 @@ export default async function JadwalImamPage() {
 
   // Sertakan tanggal yang hanya memiliki jadwal Tarawih agar tidak hilang.
   const tarawihDateKeys = [...tarawihByDate.keys()].filter((key) =>
-    isRamadanDate(key)
+    isTarawihNight(key)
   );
   const dates = Array.from(new Set([...grouped.keys(), ...tarawihDateKeys])).sort();
   const todayKey = dateOnlyToString(today);
@@ -137,7 +138,7 @@ export default async function JadwalImamPage() {
               <th className="border border-black p-1.5 text-center text-[9pt]">Ashar</th>
               <th className="border border-black p-1.5 text-center text-[9pt]">Maghrib</th>
               <th className="border border-black p-1.5 text-center text-[9pt]">Isya</th>
-              {hasRamadanDates && (
+              {hasTarawihDates && (
                 <th className="border border-black p-1.5 text-center text-[9pt]">Tarawih</th>
               )}
             </tr>
@@ -167,7 +168,7 @@ export default async function JadwalImamPage() {
                       </td>
                     );
                   })}
-                  {hasRamadanDates && (
+                  {hasTarawihDates && (
                     <td className="border border-black p-1 text-[8pt] align-top">
                       <div className="font-bold text-black">
                         {(() => {
@@ -257,7 +258,7 @@ export default async function JadwalImamPage() {
           </section>
         )}
 
-        {/* Imam Tarawih Malam Ini (Ramadan only) */}
+        {/* Imam Tarawih Malam Ini (malam Ramadhan) */}
         {todayTarawih && (
           <section className="mb-8 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-sm">
             <div className="flex items-center justify-between">
@@ -266,7 +267,7 @@ export default async function JadwalImamPage() {
                 Imam Tarawih Malam Ini
               </span>
               <span className="text-xs font-semibold text-emerald-800/80">
-                Ramadan
+                Ramadhan
               </span>
             </div>
             <div className="mt-3">

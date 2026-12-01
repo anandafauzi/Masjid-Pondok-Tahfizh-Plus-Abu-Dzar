@@ -508,7 +508,7 @@ export function TvDisplay({
   const hasSpecialAnnouncement = Boolean(
     data?.display?.themeSettings?.specialAnnouncement?.enabled
   );
-  const hasTarawih = Boolean(data?.isRamadan && data?.tarawihToday);
+  const hasTarawih = Boolean(data?.tarawihToday);
   const tarawihImamText = data?.tarawihToday
     ? tarawihImamLabel(
         data.tarawihToday.imamName,
@@ -517,7 +517,7 @@ export function TvDisplay({
     : "";
 
   // Available slides (0: Jadwal, 1: Iqamah, 2: Petugas, 3: Jumat,
-  // 4: Nasihat, 5: Pengumuman Khusus, 6: Imam Tarawih saat Ramadan)
+  // 4: Nasihat, 5: Pengumuman Khusus, 6: Imam Tarawih pada malam Ramadhan)
   const availableSlides = useMemo(() => {
     const s = [0, 1, 2, 3, 4];
     if (hasSpecialAnnouncement) {
@@ -1733,7 +1733,7 @@ export function TvDisplay({
           );
         })()}
 
-        {/* SLIDE 6: IMAM TARAWIH (RAMADAN ONLY) */}
+        {/* SLIDE 6: IMAM TARAWIH (MALAM RAMADHAN) */}
         {slide === 6 && hasTarawih && data?.tarawihToday && (
           <div className="w-full max-w-7xl mx-auto h-full min-h-0 flex flex-col justify-center animate-fade-in overflow-hidden">
             <div className="w-full h-full min-h-0 rounded-2xl sm:rounded-3xl border-2 border-emerald-400/40 bg-gradient-to-br from-[#0c1a13] via-[#0a2a1d] to-[#04120b] p-6 sm:p-10 lg:p-12 text-center text-white shadow-2xl flex flex-col items-center justify-between overflow-hidden relative">
@@ -1767,7 +1767,7 @@ export function TvDisplay({
               <div className="relative z-10 shrink-0 w-full flex items-center justify-between text-xs text-[#8ca898] border-t border-white/10 pt-2 px-1">
                 <span>{data.mosque.name}</span>
                 <span className="text-emerald-300 font-semibold">
-                  Ramadan Kareem
+                  Ramadhan Kareem
                 </span>
               </div>
             </div>

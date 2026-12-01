@@ -21,7 +21,7 @@ function makeData(serverNow: number, durationMinutes = 5): TvData {
     },
     today: "2026-11-18",
     isFriday: false,
-    isRamadan: false,
+    isRamadhan: false,
     tarawihToday: null,
     prayerTimes: {
       imsak: "17:00",

@@ -762,8 +762,10 @@ private fun HomeScreen(
                 }
                 Spacer(Modifier.height(14.dp))
             }
+            // Server hanya mengisi tarawihToday pada malam Tarawih, termasuk
+            // malam sebelum 1 Ramadhan, sehingga tidak perlu cek bulan lagi.
             val tarawihToday = primary?.tarawihToday
-            if (primary?.isRamadan == true && tarawihToday != null) {
+            if (tarawihToday != null) {
                 item {
                     SectionCard(
                         title = "Imam Tarawih Malam Ini",
@@ -785,7 +787,7 @@ private fun HomeScreen(
                                 )
                                 Column(Modifier.padding(14.dp).fillMaxWidth()) {
                                     StatusPill(
-                                        text = "Ramadan · Malam Ini",
+                                        text = "Ramadhan · Malam Ini",
                                         color = AppColors.GoldDeep,
                                         background = Color.White.copy(alpha = 0.58f),
                                     )
@@ -2009,7 +2011,7 @@ private fun OfficersScreen(bundle: AppBundle) {
                             // Tarawih hanya diketahui untuk hari ini, jadi tidak
                             // ditampilkan saat daftar sudah beralih ke besok.
                             val tarawih = data?.tarawihToday
-                            if (currentTab == 0 && !isTomorrow && data?.isRamadan == true && tarawih != null) {
+                            if (currentTab == 0 && !isTomorrow && tarawih != null) {
                                 item {
                                     FlatSectionCard(title = "Tarawih") {
                                         Row(

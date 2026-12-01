@@ -234,7 +234,7 @@ data class TvData(
     val mosque: Mosque = Mosque(),
     val today: String = "",
     val isFriday: Boolean = false,
-    val isRamadan: Boolean = false,
+    val isRamadhan: Boolean = false,
     val tarawihToday: Tarawih? = null,
     val prayerTimes: PrayerTimes = PrayerTimes(),
     val prayerTimesWeek: List<PrayerDay> = emptyList(),
@@ -315,7 +315,7 @@ object ApiParser {
 private val HIJRI_MONTHS = arrayOf(
     "Muharram", "Safar", "Rabiulawal", "Rabiulakhir",
     "Jumadilawal", "Jumadilakhir", "Rajab", "Sya'ban",
-    "Ramadan", "Syawal", "Zulkaidah", "Zulhijjah",
+    "Ramadhan", "Syawal", "Zulkaidah", "Zulhijjah",
 )
 
 object HijriUtil {

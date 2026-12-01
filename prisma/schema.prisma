@@ -144,7 +144,8 @@ model ImamMuadzinSchedule {
   @@map("imam_muadzin_schedules")
 }
 
-// Imam Tarawih schedules (only shown publicly during Ramadan)
+// Imam Tarawih schedules (shown publicly on Tarawih nights, starting the
+// evening before 1 Ramadhan)
 model TarawihSchedule {
   id           String   @id @default(cuid())
   scheduleDate DateTime @db.Date

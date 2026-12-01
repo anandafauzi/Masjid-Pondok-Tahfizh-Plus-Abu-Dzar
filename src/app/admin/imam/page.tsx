@@ -578,7 +578,7 @@ export default function AdminImamPage() {
           <Moon className="h-4 w-4" />
           <span>Imam Tarawih</span>
           <span className="rounded-full bg-slate-200/60 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-            Ramadan
+            Ramadhan
           </span>
         </button>
       </div>
@@ -1025,14 +1025,16 @@ export default function AdminImamPage() {
             <SectionHeading
               icon={Moon}
               title="Jadwal Imam Tarawih"
-              description="Atur imam Tarawih per malam. Jadwal ini hanya tampil di aplikasi, web, dan layar TV saat bulan Ramadan."
+              description="Atur imam Tarawih per malam. Isi tanggal malam berlangsungnya Tarawih (malam mendahului siang). Jadwal tampil di aplikasi, web, dan layar TV pada malam Ramadhan, termasuk malam sebelum 1 Ramadhan."
             />
             <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs leading-relaxed text-emerald-800">
               Data tetap tersimpan di database kapan saja, tetapi tampilan publik
-              dan notifikasi otomatis hanya aktif saat kalender Hijriah Umm
-              al-Qura menunjukkan Ramadan (bulan ke-9). Imam pertama otomatis
-              menjadi Imam Isya pada tanggal yang sama. Jika memakai 2 imam,
-              imam kedua hanya bertugas untuk Tarawih.
+              hanya aktif pada malam Tarawih menurut kalender Hijriah Umm
+              al-Qura. Malam pertama Tarawih adalah malam sebelum 1 Ramadhan
+              (sore hari terakhir Sya&apos;ban), dan malam Idul Fitri tidak
+              termasuk. Imam pertama otomatis menjadi Imam Isya pada tanggal
+              yang sama. Jika memakai 2 imam, imam kedua hanya bertugas untuk
+              Tarawih.
             </div>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <div className="min-w-0">
@@ -1133,7 +1135,7 @@ export default function AdminImamPage() {
             <SectionHeading
               icon={Calendar}
               title="Daftar Imam Tarawih"
-              description="Jadwal yang sudah tersimpan. Hanya ditampilkan ke publik saat Ramadan."
+              description="Jadwal yang sudah tersimpan. Hanya ditampilkan ke publik pada malam Tarawih (termasuk malam sebelum 1 Ramadhan)."
             />
             {tarawih.length === 0 ? (
               <p className="rounded-xl border border-dashed border-[#ded5c4] bg-white px-4 py-6 text-center text-sm text-slate-500">

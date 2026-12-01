@@ -30,7 +30,7 @@ import {
 } from "@/lib/schedule-data";
 import { getWeeklyImamSettings } from "@/lib/weekly-imam";
 import { getPublicDataVersion } from "@/lib/public-cache";
-import { isRamadan } from "@/lib/ramadan";
+import { isRamadhan, isTarawihNight } from "@/lib/ramadhan";
 import { isPrayerName, normalizePrayerName } from "@/utils/constants";
 
 export interface TvData {
@@ -46,7 +46,7 @@ export interface TvData {
   };
   today: string;
   isFriday: boolean;
-  isRamadan: boolean;
+  isRamadhan: boolean;
   tarawihToday: {
     id: string;
     imamName: string;
@@ -171,7 +171,7 @@ export type PublicBundle = {
   imamWeek: Awaited<ReturnType<typeof getImamSchedulesBetween>>;
   imamTomorrow: Awaited<ReturnType<typeof getImamSchedulesBetween>>;
   tarawihToday: Awaited<ReturnType<typeof getTarawihSchedulesBetween>>[number] | null;
-  isRamadan: boolean;
+  isRamadhan: boolean;
   fridaySchedule: Awaited<ReturnType<typeof getKhatibScheduleForDate>>;
 };
 
@@ -308,7 +308,10 @@ async function loadPublicBundle(
       getTarawihSchedulesBetween(today, today),
     ]);
 
-  const ramadanToday = isRamadan(today);
+  const ramadhanToday = isRamadhan(today);
+  // Malam Tarawih mendahului hari puasa, jadi malam pertama muncul sehari
+  // sebelum 1 Ramadhan dan malam Idul Fitri tidak ikut ditampilkan.
+  const tarawihNight = isTarawihNight(dateOnlyToString(today));
 
   pruneCache(imamLastGood, IMAM_LAST_GOOD_TTL_MS, 32);
   const imamKey = cacheKey(version, ymd);
@@ -352,8 +355,8 @@ async function loadPublicBundle(
     imamWeek: normalizeImamRows(imamWeekRaw),
     imamTomorrow: normalizeImamRows(imamTomorrow),
     fridaySchedule,
-    tarawihToday: ramadanToday ? (tarawihRows[0] ?? null) : null,
-    isRamadan: ramadanToday,
+    tarawihToday: tarawihNight ? (tarawihRows[0] ?? null) : null,
+    isRamadhan: ramadhanToday,
   };
 
   bundleCache.set(key, { at: Date.now(), bundle });
@@ -400,7 +403,7 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
     imamTomorrow,
     fridaySchedule,
     tarawihToday,
-    isRamadan: ramadanToday,
+    isRamadhan: ramadhanToday,
   } = bundle;
 
   const imamTomorrowSubuh =
@@ -535,7 +538,7 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
     },
     today: dateOnlyToString(today),
     isFriday: isFridayToday,
-    isRamadan: ramadanToday,
+    isRamadhan: ramadhanToday,
     tarawihToday: tarawihToday
       ? {
           id: tarawihToday.id,

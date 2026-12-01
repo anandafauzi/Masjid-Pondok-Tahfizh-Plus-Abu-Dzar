@@ -20,7 +20,7 @@ function baseData(): TvData {
     },
     today: "2026-11-18",
     isFriday: false,
-    isRamadan: false,
+    isRamadhan: false,
     tarawihToday: null,
     prayerTimes: {},
     nextPrayer: {
