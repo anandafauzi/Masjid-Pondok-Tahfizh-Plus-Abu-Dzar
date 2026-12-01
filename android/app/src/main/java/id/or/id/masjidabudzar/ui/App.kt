@@ -95,6 +95,8 @@ import androidx.compose.ui.unit.sp
 import id.or.id.masjidabudzar.ApiParser
 import id.or.id.masjidabudzar.BuildConfig
 import id.or.id.masjidabudzar.AppBundle
+import id.or.id.masjidabudzar.AppUpdateInfo
+import id.or.id.masjidabudzar.AppUpdater
 import id.or.id.masjidabudzar.CountdownState
 import id.or.id.masjidabudzar.DonationInfo
 import id.or.id.masjidabudzar.HijriUtil
@@ -142,6 +144,54 @@ fun MasjidApp(
     val pagerScrolling by remember { derivedStateOf { pagerState.isScrollInProgress } }
     val countdown = remember { mutableStateOf<CountdownState?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateChecked by remember { mutableStateOf(false) }
+    var updateDownloading by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf<Int?>(null) }
+    var updateMessage by remember { mutableStateOf<String?>(null) }
+
+    fun checkForUpdate() {
+        if (updateChecking || updateDownloading) return
+        updateChecking = true
+        updateMessage = null
+        scope.launch {
+            updateInfo = AppUpdater.check()
+            updateChecking = false
+            updateChecked = true
+        }
+    }
+
+    fun installUpdate() {
+        val info = updateInfo ?: return
+        if (updateDownloading) return
+        if (!AppUpdater.canInstall(context)) {
+            AppUpdater.requestInstallPermission(context)
+            updateMessage = "Izinkan pemasangan aplikasi dari sumber ini, lalu ketuk Perbarui lagi."
+            return
+        }
+        updateDownloading = true
+        updateProgress = null
+        updateMessage = null
+        scope.launch {
+            val file = AppUpdater.download(context, info) { updateProgress = it }
+            updateDownloading = false
+            updateProgress = null
+            if (file == null) {
+                updateMessage = "Gagal mengunduh pembaruan. Periksa koneksi internet."
+                return@launch
+            }
+            if (!AppUpdater.install(context, file)) {
+                updateMessage = "Installer tidak bisa dibuka. Coba ketuk Perbarui lagi."
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        checkForUpdate()
+    }
 
     // Animasi pergerakan slide mulus tanpa guncangan kasar (damping ratio 1.0 = no bouncy)
     val pageSpec = spring<Float>(
@@ -217,6 +267,11 @@ fun MasjidApp(
                             bundle = bundle,
                             stateHolder = countdown,
                             onRefresh = { viewModel.refresh() },
+                            updateInfo = updateInfo,
+                            updateDownloading = updateDownloading,
+                            updateProgress = updateProgress,
+                            updateMessage = updateMessage,
+                            onUpdate = { installUpdate() },
                         )
                         "schedule" -> ScheduleScreen(
                             bundle = bundle,
@@ -238,6 +293,14 @@ fun MasjidApp(
                                 }
                             },
                             onRefresh = { viewModel.refresh() },
+                            updateInfo = updateInfo,
+                            updateChecking = updateChecking,
+                            updateChecked = updateChecked,
+                            updateDownloading = updateDownloading,
+                            updateProgress = updateProgress,
+                            updateMessage = updateMessage,
+                            onCheckUpdate = { checkForUpdate() },
+                            onUpdate = { installUpdate() },
                         )
                     }
                 }
@@ -623,6 +686,11 @@ private fun HomeScreen(
     bundle: AppBundle,
     stateHolder: State<CountdownState?>,
     onRefresh: () -> Unit,
+    updateInfo: AppUpdateInfo?,
+    updateDownloading: Boolean,
+    updateProgress: Int?,
+    updateMessage: String?,
+    onUpdate: () -> Unit,
 ) {
     val state by stateHolder
     val primary = bundle.primary
@@ -654,6 +722,18 @@ private fun HomeScreen(
                     HeroCard(bundle = bundle, state = state, now = now)
                 }
                 Spacer(Modifier.height(14.dp))
+            }
+            updateInfo?.let { info ->
+                item {
+                    UpdateAvailableCard(
+                        info = info,
+                        downloading = updateDownloading,
+                        progress = updateProgress,
+                        message = updateMessage,
+                        onUpdate = onUpdate,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
             }
             item {
                 PrayerStrip(data = primary, activeLabel = state?.prayerLabel)
@@ -815,6 +895,88 @@ private fun HomeScreen(
                     }
                 }
                 Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateAvailableCard(
+    info: AppUpdateInfo,
+    downloading: Boolean,
+    progress: Int?,
+    message: String?,
+    onUpdate: () -> Unit,
+) {
+    val press = rememberPressSource()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = AppColors.GoldLight,
+        border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.5f)),
+        shadowElevation = 2.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBubble(Icons.Filled.Refresh)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Pembaruan tersedia",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.Ink,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "Versi ${info.versionName} · terpasang ${BuildConfig.VERSION_NAME}",
+                    fontSize = 12.sp,
+                    color = AppColors.Muted,
+                )
+                if (!info.notes.isNullOrBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        info.notes,
+                        fontSize = 11.5.sp,
+                        color = AppColors.Muted,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!message.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        message,
+                        fontSize = 11.5.sp,
+                        color = AppColors.Alert,
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.Emerald800,
+                modifier = Modifier
+                    .pressScale(press)
+                    .clickable(
+                        enabled = !downloading,
+                        interactionSource = press,
+                        indication = null,
+                    ) { onUpdate() },
+            ) {
+                Text(
+                    text = when {
+                        downloading && progress != null -> "$progress%"
+                        downloading -> "Mengunduh…"
+                        else -> "Perbarui"
+                    },
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
             }
         }
     }
@@ -2089,6 +2251,14 @@ private fun InfoScreen(
     onCorrectionChange: (Int) -> Unit,
     onNotificationsChange: (Boolean) -> Unit,
     onRefresh: () -> Unit,
+    updateInfo: AppUpdateInfo?,
+    updateChecking: Boolean,
+    updateChecked: Boolean,
+    updateDownloading: Boolean,
+    updateProgress: Int?,
+    updateMessage: String?,
+    onCheckUpdate: () -> Unit,
+    onUpdate: () -> Unit,
 ) {
     val now = bundle.now()
     val context = LocalContext.current
@@ -2461,6 +2631,72 @@ private fun InfoScreen(
                                 }
                                 Text("➔", fontSize = 14.sp, color = AppColors.Emerald800)
                             }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            item {
+                SectionCard(title = "Pembaruan Aplikasi") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(Icons.Filled.Refresh)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Versi terpasang ${BuildConfig.VERSION_NAME}",
+                                fontSize = 14.5.sp,
+                                color = AppColors.Ink,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                when {
+                                    updateChecking -> "Memeriksa pembaruan…"
+                                    updateInfo != null -> "Tersedia versi ${updateInfo.versionName}"
+                                    !updateChecked -> "Ketuk Cek untuk memeriksa versi terbaru"
+                                    else -> "Aplikasi sudah versi terbaru"
+                                },
+                                fontSize = 12.5.sp,
+                                color = if (updateInfo != null) AppColors.GoldDeep else AppColors.Muted,
+                            )
+                            if (!updateMessage.isNullOrBlank()) {
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    updateMessage,
+                                    fontSize = 11.5.sp,
+                                    color = AppColors.Alert,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        val press = rememberPressSource()
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (updateInfo != null) AppColors.Emerald800 else AppColors.Emerald100,
+                            border = BorderStroke(1.dp, AppColors.GoldLine),
+                            modifier = Modifier
+                                .pressScale(press)
+                                .clickable(
+                                    enabled = !updateChecking && !updateDownloading,
+                                    interactionSource = press,
+                                    indication = null,
+                                ) {
+                                    if (updateInfo != null) onUpdate() else onCheckUpdate()
+                                },
+                        ) {
+                            Text(
+                                text = when {
+                                    updateDownloading && updateProgress != null -> "$updateProgress%"
+                                    updateDownloading -> "Mengunduh…"
+                                    updateInfo != null -> "Perbarui"
+                                    updateChecking -> "Memeriksa…"
+                                    else -> "Cek"
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (updateInfo != null) Color.White else AppColors.Emerald800,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
                         }
                     }
                 }

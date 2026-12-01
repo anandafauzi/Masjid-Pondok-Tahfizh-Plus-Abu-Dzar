@@ -148,7 +148,7 @@ Panduan lengkap (update, backup, restore, troubleshooting) ada di
 
 ## Aplikasi Android (APK)
 
-Folder `android/` membungkus aplikasi web dengan WebView dan menambahkan
+Folder `android/` berisi aplikasi native Jetpack Compose dan menambahkan
 kemampuan native:
 
 - Saat pertama dibuka, aplikasi meminta izin **Notifikasi** dan (di Android 12+)
@@ -160,16 +160,35 @@ kemampuan native:
 - Jadwal diambil dari `/api/public/tv-data` untuk hari ini dan besok (WIB),
   sehingga notifikasi tetap punya data petugas setelah shalat terakhir.
   **Perubahan endpoint ini ikut terdeploy bersama aplikasi web.**
+- **Pembaruan dalam aplikasi**: aplikasi mengecek
+  `/api/public/app-update`, lalu menawarkan unduh + install APK dari GitHub
+  Release. Pengguna tetap perlu menyetujui pemasangan karena Android tidak
+  mengizinkan update senyap untuk APK di luar Play Store.
 
-Build APK debug (butuh JDK 17 dan Android SDK 34):
+### Merilis versi Android baru
+
+1. Naikkan `versionCode` dan `versionName` di
+   `android/app/build.gradle.kts` (mis. `34` → `35`, `2.7.6` → `2.7.7`).
+2. Commit perubahan, lalu push tag:
+   ```bash
+   git push origin main
+   git tag android-v2.7.7
+   git push origin android-v2.7.7
+   ```
+3. Workflow **Build Android APK** akan membangun APK signed, membuat GitHub
+   Release, dan mengunggah `app-release.apk` + `latest.json`.
+4. Aplikasi versi lama akan menawarkan pembaruan otomatis pada pengecekan
+   berikutnya.
+
+Build APK debug/lokal (butuh JDK 17 dan Android SDK):
 
 ```bash
 cd android
 ./gradlew assembleDebug          # Windows: .\gradlew.bat assembleDebug
 ```
 
-Hasil: `android/app/build/outputs/apk/debug/app-debug.apk`. Untuk distribusi
-Play Store/APK release, tambahkan `signingConfig` release terlebih dahulu.
+Hasil: `android/app/build/outputs/apk/debug/app-debug.apk`. Untuk APK signed,
+workflow CI memakai secrets keystore yang sudah dikonfigurasi.
 
 ## Pengingat Email
 

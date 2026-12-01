@@ -19,6 +19,7 @@ object ReminderConfig {
     // Endpoint donasi sengaja dipisah dari TV_DATA_URL agar layar TV tidak
     // pernah menerima data rekening/QR.
     const val DONATION_INFO_URL = "$APP_URL/api/public/donation-info"
+    const val APP_UPDATE_URL = "$APP_URL/api/public/app-update"
     const val AUDIO_BASE_URL = "$APP_URL/audio/adzan/"
 
     const val ACTION_ADHAN_ALARM = "id.or.id.masjidabudzar.ADHAN_ALARM"
