@@ -157,6 +157,7 @@ data class ImamSchedule(
 
 data class Tarawih(
     val id: String = "",
+    val date: String = "",
     val imamName: String = "",
     val imamName2: String? = null,
     val notes: String? = null,
@@ -236,6 +237,7 @@ data class TvData(
     val isFriday: Boolean = false,
     val isRamadhan: Boolean = false,
     val tarawihToday: Tarawih? = null,
+    val tarawihMonth: List<Tarawih> = emptyList(),
     val prayerTimes: PrayerTimes = PrayerTimes(),
     val prayerTimesWeek: List<PrayerDay> = emptyList(),
     val nextPrayer: NextPrayer = NextPrayer(),

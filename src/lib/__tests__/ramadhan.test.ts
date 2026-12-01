@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isRamadhan, isRamadhanDate, isTarawihNight } from "@/lib/ramadhan";
+import {
+  findTarawihWindow,
+  isRamadhan,
+  isRamadhanDate,
+  isTarawihNight,
+} from "@/lib/ramadhan";
 
 describe("deteksi Ramadhan (Hijriah Umm al-Qura, WIB)", () => {
   it("mengenali tanggal di bulan Ramadhan", () => {
@@ -40,5 +45,34 @@ describe("malam Tarawih (malam mendahului siang)", () => {
     expect(isTarawihNight("")).toBe(false);
     expect(isTarawihNight("18-11-2026")).toBe(false);
     expect(isTarawihNight("2026-02-31")).toBe(false);
+  });
+});
+
+describe("rentang malam Tarawih sebulan", () => {
+  it("mengambil seluruh malam Ramadhan dari tengah bulan", () => {
+    expect(findTarawihWindow("2026-03-01")).toEqual({
+      start: "2026-02-17",
+      end: "2026-03-18",
+    });
+    expect(findTarawihWindow("2026-02-17")).toEqual({
+      start: "2026-02-17",
+      end: "2026-03-18",
+    });
+  });
+
+  it("mencari Ramadhan terdekat bila belum masuk bulan Ramadhan", () => {
+    expect(findTarawihWindow("2026-02-16")).toEqual({
+      start: "2026-02-17",
+      end: "2026-03-18",
+    });
+    expect(findTarawihWindow("2027-01-10")).toEqual({
+      start: "2027-02-07",
+      end: "2027-03-07",
+    });
+  });
+
+  it("mengembalikan null bila tidak ada malam Tarawih dalam rentang pencarian", () => {
+    expect(findTarawihWindow("2026-12-02")).toBeNull();
+    expect(findTarawihWindow("")).toBeNull();
   });
 });

@@ -110,7 +110,7 @@ jobs:
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
-            "notes": "Imam Tarawih kini tampil sejak malam sebelum 1 Ramadhan, di Beranda dan tab Petugas. Penulisan Ramadhan diseragamkan di seluruh aplikasi."
+            "notes": "Jadwal Imam Tarawih sebulan kini tersedia di tab Petugas aplikasi Android, di samping kartu Imam Tarawih malam ini di Beranda."
           }
           EOF
           cat latest.json

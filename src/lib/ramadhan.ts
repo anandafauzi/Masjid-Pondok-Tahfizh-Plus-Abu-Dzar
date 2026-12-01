@@ -39,3 +39,47 @@ export function isTarawihNight(ymd: string): boolean {
   next.setUTCDate(next.getUTCDate() + 1);
   return isRamadhanDate(next.toISOString().slice(0, 10));
 }
+
+/** Geser tanggal yyyy-MM-dd sebanyak `days` hari (aritmetika UTC). */
+function shiftDate(ymd: string, days: number): string {
+  const date = new Date(`${ymd}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Rentang malam Tarawih untuk Ramadhan yang sedang berlangsung atau terdekat.
+ *
+ * `ymd` boleh tanggal di tengah Ramadhan, malam pertama, atau sebelum
+ * Ramadhan (dicari hingga `lookAheadDays` hari ke depan). Mengembalikan null
+ * bila tidak ada malam Tarawih dalam rentang pencarian tersebut.
+ */
+export function findTarawihWindow(
+  ymd: string,
+  lookAheadDays = 45
+): { start: string; end: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+
+  let anchor: string | null = isTarawihNight(ymd) ? ymd : null;
+  for (let offset = 1; !anchor && offset <= lookAheadDays; offset += 1) {
+    const candidate = shiftDate(ymd, offset);
+    if (isTarawihNight(candidate)) anchor = candidate;
+  }
+  if (!anchor) return null;
+
+  let start = anchor;
+  for (let i = 0; i < 60; i += 1) {
+    const prev = shiftDate(start, -1);
+    if (!isTarawihNight(prev)) break;
+    start = prev;
+  }
+
+  let end = anchor;
+  for (let i = 0; i < 60; i += 1) {
+    const next = shiftDate(end, 1);
+    if (!isTarawihNight(next)) break;
+    end = next;
+  }
+
+  return { start, end };
+}

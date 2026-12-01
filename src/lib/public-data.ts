@@ -11,6 +11,7 @@ import { resolveRolling } from "@/lib/rolling";
 import {
   addDaysUTC,
   combineDateTime,
+  dateOnlyToUTC,
   dateOnlyToString,
   todayDateOnly,
 } from "@/lib/datetime";
@@ -30,7 +31,7 @@ import {
 } from "@/lib/schedule-data";
 import { getWeeklyImamSettings } from "@/lib/weekly-imam";
 import { getPublicDataVersion } from "@/lib/public-cache";
-import { isRamadhan, isTarawihNight } from "@/lib/ramadhan";
+import { findTarawihWindow, isRamadhan, isTarawihNight } from "@/lib/ramadhan";
 import { isPrayerName, normalizePrayerName } from "@/utils/constants";
 
 export interface TvData {
@@ -49,10 +50,19 @@ export interface TvData {
   isRamadhan: boolean;
   tarawihToday: {
     id: string;
+    date: string;
     imamName: string;
     imamName2: string | null;
     notes: string | null;
   } | null;
+  /** Seluruh malam Tarawih pada Ramadhan berjalan/terdekat, urut tanggal. */
+  tarawihMonth: Array<{
+    id: string;
+    date: string;
+    imamName: string;
+    imamName2: string | null;
+    notes: string | null;
+  }>;
   prayerTimes: PrayerTimesStrings;
   prayerTimesWeek: Array<PrayerTimesStrings & { date: string }>;
   nextPrayer: {
@@ -171,6 +181,7 @@ export type PublicBundle = {
   imamWeek: Awaited<ReturnType<typeof getImamSchedulesBetween>>;
   imamTomorrow: Awaited<ReturnType<typeof getImamSchedulesBetween>>;
   tarawihToday: Awaited<ReturnType<typeof getTarawihSchedulesBetween>>[number] | null;
+  tarawihWindow: Awaited<ReturnType<typeof getTarawihSchedulesBetween>>;
   isRamadhan: boolean;
   fridaySchedule: Awaited<ReturnType<typeof getKhatibScheduleForDate>>;
 };
@@ -285,6 +296,8 @@ async function loadPublicBundle(
     getWeeklyImamSettings().catch(() => []),
   ]);
 
+  const tarawihWindow = findTarawihWindow(ymd);
+
   const [imamTodayRaw, imamWeekRaw, imamTomorrowRaw, fridaySchedule, tarawihRows] =
     await Promise.all([
       getImamSchedulesBetween(today, today, {
@@ -305,7 +318,14 @@ async function loadPublicBundle(
         khatibHolidays,
         khatibPauseDates
       ),
-      getTarawihSchedulesBetween(today, today),
+      // Satu query untuk seluruh malam Tarawih Ramadhan berjalan/terdekat,
+      // dipakai kartu "malam ini" sekaligus daftar sebulan di aplikasi.
+      tarawihWindow
+        ? getTarawihSchedulesBetween(
+            dateOnlyToUTC(tarawihWindow.start),
+            dateOnlyToUTC(tarawihWindow.end)
+          )
+        : Promise.resolve([] as Awaited<ReturnType<typeof getTarawihSchedulesBetween>>),
     ]);
 
   const ramadhanToday = isRamadhan(today);
@@ -355,7 +375,12 @@ async function loadPublicBundle(
     imamWeek: normalizeImamRows(imamWeekRaw),
     imamTomorrow: normalizeImamRows(imamTomorrow),
     fridaySchedule,
-    tarawihToday: tarawihNight ? (tarawihRows[0] ?? null) : null,
+    tarawihToday: tarawihNight
+      ? (tarawihRows.find(
+          (row) => dateOnlyToString(row.scheduleDate) === ymd
+        ) ?? null)
+      : null,
+    tarawihWindow: tarawihRows,
     isRamadhan: ramadhanToday,
   };
 
@@ -403,6 +428,7 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
     imamTomorrow,
     fridaySchedule,
     tarawihToday,
+    tarawihWindow,
     isRamadhan: ramadhanToday,
   } = bundle;
 
@@ -542,11 +568,21 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
     tarawihToday: tarawihToday
       ? {
           id: tarawihToday.id,
+          date: dateOnlyToString(tarawihToday.scheduleDate),
           imamName: tarawihToday.imamName,
           imamName2: tarawihToday.imamName2,
           notes: tarawihToday.notes,
         }
       : null,
+    tarawihMonth: tarawihWindow
+      .filter((row) => isTarawihNight(dateOnlyToString(row.scheduleDate)))
+      .map((row) => ({
+        id: row.id,
+        date: dateOnlyToString(row.scheduleDate),
+        imamName: row.imamName,
+        imamName2: row.imamName2,
+        notes: row.notes,
+      })),
     prayerTimes,
     prayerTimesWeek,
     nextPrayer: {

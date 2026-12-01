@@ -168,7 +168,7 @@ kemampuan native:
 ### Merilis versi Android baru
 
 1. Naikkan `versionCode` dan `versionName` di
-   `android/app/build.gradle.kts` (mis. `36` → `37`, `2.7.8` → `2.7.9`).
+   `android/app/build.gradle.kts` (mis. `37` → `38`, `2.7.9` → `2.7.10`).
 2. Sesuaikan teks `notes` pada step **Prepare update manifest** di
    `.github/workflows/build-apk.yml` agar pengguna tahu isi pembaruan.
 3. Commit perubahan, lalu push tag:

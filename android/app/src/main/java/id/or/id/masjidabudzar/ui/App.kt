@@ -1860,6 +1860,10 @@ private fun OfficersScreen(bundle: AppBundle) {
     var tab by remember { mutableIntStateOf(0) }
     val data = bundle.primary
     val now = bundle.now()
+    // Daftar sebulan hanya muncul saat server mengirim rentang malam Tarawih
+    // (Ramadhan berjalan atau terdekat).
+    val hasTarawihMonth = data?.tarawihMonth.orEmpty().isNotEmpty()
+    val shownPeriod = if (hasTarawihMonth) period else 0
 
     val prayerOrder = mapOf(
         "subuh" to 0,
@@ -1907,7 +1911,11 @@ private fun OfficersScreen(bundle: AppBundle) {
         topBar = {
             ScreenTopBar(
                 title = "Petugas Masjid",
-                subtitle = "${if (period == 0) "Jadwal Harian" else "Jadwal Pekanan"} · ${ApiParser.gregorian(now)}",
+                subtitle = when (shownPeriod) {
+                    0 -> "Jadwal Harian · ${ApiParser.gregorian(now)}"
+                    1 -> "Jadwal Pekanan · ${ApiParser.gregorian(now)}"
+                    else -> "Jadwal Tarawih · ${ApiParser.gregorian(now)}"
+                },
             )
         },
     ) { padding ->
@@ -1919,21 +1927,27 @@ private fun OfficersScreen(bundle: AppBundle) {
         ) {
             Spacer(Modifier.height(10.dp))
             SlidingSegmentedControl(
-                items = listOf("Harian", "Pekanan"),
-                selectedIndex = period,
+                items = if (hasTarawihMonth) {
+                    listOf("Harian", "Pekanan", "Tarawih")
+                } else {
+                    listOf("Harian", "Pekanan")
+                },
+                selectedIndex = shownPeriod,
                 onSelect = { period = it },
             )
             Spacer(Modifier.height(10.dp))
-            SlidingSegmentedControl(
-                items = listOf("Imam", "Muadzin", "Khatib"),
-                selectedIndex = tab,
-                onSelect = { tab = it },
-            )
+            if (shownPeriod != 2) {
+                SlidingSegmentedControl(
+                    items = listOf("Imam", "Muadzin", "Khatib"),
+                    selectedIndex = tab,
+                    onSelect = { tab = it },
+                )
+            }
             Spacer(Modifier.height(14.dp))
 
             AnimatedContent(
                 modifier = Modifier.fillMaxSize(),
-                targetState = Pair(period, tab),
+                targetState = Pair(shownPeriod, tab),
                 transitionSpec = {
                     val direction = if (targetState.second != initialState.second) {
                         if (targetState.second > initialState.second) 1 else -1
@@ -1954,7 +1968,78 @@ private fun OfficersScreen(bundle: AppBundle) {
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
                 ) {
-                    if (currentTab < 2) {
+                    if (currentPeriod == 2) {
+                        val nights = data?.tarawihMonth.orEmpty()
+                        if (nights.isEmpty()) {
+                            item {
+                                EmptyState(
+                                    "Jadwal Tarawih sebulan belum tersedia. " +
+                                        "Jadwal muncul otomatis saat malam Ramadhan."
+                                )
+                            }
+                        } else {
+                            items(nights.size) { index ->
+                                val night = nights[index]
+                                val nightMillis =
+                                    ApiParser.instant("${night.date}T00:00:00Z") ?: now
+                                // Malam mendahului siang, jadi tanggal Hijriah
+                                // malam ini dihitung dari hari berikutnya.
+                                val hijri = HijriUtil.format(
+                                    nightMillis + 86_400_000L,
+                                    bundle.hijriCorrection,
+                                )
+                                val isTonight = night.date == ApiParser.ymd(now)
+                                FlatSectionCard(
+                                    title = if (isTonight) {
+                                        "Malam Ini · $hijri"
+                                    } else {
+                                        "Malam $hijri"
+                                    },
+                                ) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(15.dp))
+                                            .background(AppColors.DutyGoldGradient)
+                                            .padding(11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Avatar(
+                                            initials = initials(night.imamName),
+                                            gold = true,
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                text = tarawihImamLabel(
+                                                    night.imamName,
+                                                    night.imamName2,
+                                                ),
+                                                fontSize = 16.sp,
+                                                color = AppColors.Ink,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                text = "${ApiParser.shortDate(nightMillis)} · ba'da Isya",
+                                                fontSize = 12.5.sp,
+                                                color = AppColors.Muted,
+                                            )
+                                            if (!night.notes.isNullOrBlank()) {
+                                                Spacer(Modifier.height(3.dp))
+                                                Text(
+                                                    text = night.notes,
+                                                    fontSize = 12.5.sp,
+                                                    color = AppColors.Muted,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                            }
+                        }
+                    } else if (currentTab < 2) {
                         if (currentPeriod == 0) {
                             val isTomorrow = data?.nextPrayer?.tomorrow == true
                             val duties = data?.effectiveDailyDuties().orEmpty()
