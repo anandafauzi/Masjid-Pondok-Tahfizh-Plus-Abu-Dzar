@@ -99,7 +99,7 @@ export function TarawihTvPreview({
         <div className="absolute inset-0 flex flex-col items-center justify-between p-[4%] text-center text-white">
           <div
             className="relative z-10 flex items-center gap-[0.55em] rounded-full border border-emerald-300/40 bg-emerald-400/15 px-[1em] py-[0.25em] text-emerald-200"
-            style={{ fontSize: "clamp(8px, 1.5cqw, 18px)" }}
+            style={{ fontSize: "clamp(7px, 1.5cqw, 18px)" }}
           >
             <Moon className="h-[1em] w-[1em]" />
             <span className="font-bold uppercase tracking-widest">
@@ -110,7 +110,7 @@ export function TarawihTvPreview({
           <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-[4%]">
             <div
               className="font-arabic font-bold leading-relaxed text-[#eddcb2]"
-              style={{ fontSize: "clamp(18px, 4.6cqw, 62px)" }}
+              style={{ fontSize: "clamp(14px, 4.6cqw, 62px)" }}
             >
               التراويح
             </div>
@@ -119,8 +119,8 @@ export function TarawihTvPreview({
                 className="mt-[0.35em] max-w-full font-black tracking-tight break-words text-white"
                 style={{
                   fontSize: hasSecondImam
-                    ? "clamp(13px, 3.2cqw, 44px)"
-                    : "clamp(16px, 4.4cqw, 56px)",
+                    ? "clamp(11px, 3.2cqw, 44px)"
+                    : "clamp(12px, 4.4cqw, 56px)",
                 }}
               >
                 {tarawihImamLabel(imamName, imamName2)}
@@ -128,7 +128,7 @@ export function TarawihTvPreview({
             ) : (
               <p
                 className="mt-[0.5em] font-semibold italic text-emerald-200/60"
-                style={{ fontSize: "clamp(10px, 2.1cqw, 26px)" }}
+                style={{ fontSize: "clamp(9px, 2.1cqw, 26px)" }}
               >
                 Nama imam belum dipilih
               </p>
@@ -136,7 +136,7 @@ export function TarawihTvPreview({
             {notes?.trim() ? (
               <p
                 className="mt-[0.6em] max-w-[80%] font-medium text-[#b8d4c5]"
-                style={{ fontSize: "clamp(9px, 1.7cqw, 20px)" }}
+                style={{ fontSize: "clamp(8px, 1.7cqw, 20px)" }}
               >
                 {notes}
               </p>
@@ -145,7 +145,7 @@ export function TarawihTvPreview({
 
           <div
             className="relative z-10 flex w-full shrink-0 items-center justify-between gap-2 border-t border-white/10 px-[1%] pt-[1.5%] text-[#8ca898]"
-            style={{ fontSize: "clamp(7px, 1.15cqw, 14px)" }}
+            style={{ fontSize: "clamp(6px, 1.15cqw, 14px)" }}
           >
             <span className="truncate">{mosqueName}</span>
             <span className="shrink-0 font-semibold text-emerald-300">
