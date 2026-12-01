@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TvData } from "@/lib/public-data";
-import { kajianTypeLabel } from "@/lib/kajian-type";
+import { isPlaceholderSpeaker, kajianTypeLabel } from "@/lib/kajian-type";
 import { tarawihImamLabel } from "@/lib/tarawih";
 import { getPrayerMethodLabel } from "@/lib/prayer-times";
 import { dateOnlyToString, todayDateOnly } from "@/lib/datetime";
@@ -24,6 +24,7 @@ import {
   Clock,
   WifiOff,
   BookOpen,
+  CalendarOff,
   Users,
   Maximize2,
   Minimize2,
@@ -1519,10 +1520,21 @@ export function TvDisplay({
                           <p className="mt-0.5 text-xs font-semibold text-[#257659]">
                             {k.kajianType === "KHUSUS" && k.audience
                               ? `Untuk: ${k.audience}`
-                              : k.kajianType === "LIBUR"
-                                ? "Tidak ada kajian"
+                              : isPlaceholderSpeaker(k.speakerName)
+                                ? "Pemateri belum dijadwalkan"
                                 : k.speakerName}
                           </p>
+                          {k.bookOrTopic && (
+                            <p className="mt-0.5 text-[10px] sm:text-xs text-[#425349] break-words">
+                              {k.bookOrTopic}
+                            </p>
+                          )}
+                          {k.kajianType === "LIBUR" && (
+                            <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-amber-800">
+                              <CalendarOff className="h-3 w-3" />
+                              Kajian diliburkan
+                            </p>
+                          )}
                           <p className="mt-0.5 text-[10px] sm:text-xs text-[#5a685e]">
                             {new Intl.DateTimeFormat("id-ID", {
                               dateStyle: "medium",

@@ -2,8 +2,15 @@ import { PublicShell } from "@/components/public-shell";
 import { isAppWebView } from "@/lib/app-mode";
 import { getUpcomingKajian } from "@/lib/schedule-data";
 import { getMosqueSettings } from "@/lib/settings";
-import { kajianTypeLabel } from "@/lib/kajian-type";
-import { BookMarked, Calendar, MapPin, User, Sparkles } from "lucide-react";
+import { isPlaceholderSpeaker, kajianTypeLabel } from "@/lib/kajian-type";
+import {
+  BookMarked,
+  Calendar,
+  CalendarOff,
+  MapPin,
+  User,
+  Sparkles,
+} from "lucide-react";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -115,13 +122,20 @@ export default async function KajianPage() {
                 >
                   <User className="h-4 w-4 text-[#557a64]" />
                   <span>
-                    {item.kajianType === "LIBUR"
-                      ? "Tidak ada kajian"
-                      : item.kajianType === "KHUSUS" && item.audience
-                        ? `Untuk: ${item.audience}`
+                    {item.kajianType === "KHUSUS" && item.audience
+                      ? `Untuk: ${item.audience}`
+                      : isPlaceholderSpeaker(item.speakerName)
+                        ? "Pemateri belum dijadwalkan"
                         : `Pemateri: ${item.speakerName}`}
                   </span>
                 </div>
+
+                {item.kajianType === "LIBUR" && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800">
+                    <CalendarOff className="h-3.5 w-3.5" />
+                    Kajian diliburkan
+                  </p>
+                )}
 
                 {item.bookOrTopic && (
                   <p className="mt-2 text-xs text-slate-700 bg-[#f8faf9] p-2.5 rounded-lg border border-slate-200/80">

@@ -775,18 +775,40 @@ private fun HomeScreen(
                                         fontWeight = FontWeight.Bold,
                                     )
                                     Spacer(Modifier.height(4.dp))
-                                    val detail = if (item.kajianType == "LIBUR") {
-                                        "Tidak ada kajian"
+                                    val speaker = item.speakerName.trim()
+                                    val speakerLabel = if (
+                                        speaker.isEmpty() ||
+                                        speaker.equals("libur", ignoreCase = true)
+                                    ) {
+                                        "Pemateri belum dijadwalkan"
                                     } else {
-                                        listOf(item.speakerName, item.location)
-                                            .filter { it.isNotBlank() }
-                                            .joinToString(" · ")
+                                        speaker
                                     }
                                     Text(
-                                        text = detail,
+                                        text = listOf(speakerLabel, item.location)
+                                            .filter { it.isNotBlank() }
+                                            .joinToString(" · "),
                                         fontSize = 13.sp,
                                         color = AppColors.Muted,
                                     )
+                                    val topic = item.bookOrTopic?.trim().orEmpty()
+                                    if (topic.isNotEmpty()) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = topic,
+                                            fontSize = 12.5.sp,
+                                            color = AppColors.Muted,
+                                        )
+                                    }
+                                    if (item.kajianType == "LIBUR") {
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = "Kajian diliburkan",
+                                            fontSize = 12.sp,
+                                            color = AppColors.GoldDeep,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2186,19 +2208,42 @@ private fun InfoScreen(
                                 color = AppColors.Ink,
                                 fontWeight = FontWeight.Bold,
                             )
-                            val detail = if (item.kajianType == "LIBUR") {
-                                "Tidak ada kajian"
+                            val speaker = item.speakerName.trim()
+                            val speakerLabel = if (
+                                speaker.isEmpty() ||
+                                speaker.equals("libur", ignoreCase = true)
+                            ) {
+                                "Pemateri belum dijadwalkan"
                             } else {
-                                listOf(item.speakerName, item.location)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" · ")
+                                speaker
                             }
+                            val detail = listOf(speakerLabel, item.location)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · ")
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 "${kajianScheduleLabel(item.startDateTime, now)} · $detail",
                                 fontSize = 13.sp,
                                 color = AppColors.Muted,
                             )
+                            val topic = item.bookOrTopic?.trim().orEmpty()
+                            if (topic.isNotEmpty()) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    topic,
+                                    fontSize = 12.5.sp,
+                                    color = AppColors.Muted,
+                                )
+                            }
+                            if (item.kajianType == "LIBUR") {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "Kajian diliburkan",
+                                    fontSize = 12.sp,
+                                    color = AppColors.GoldDeep,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                 }

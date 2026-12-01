@@ -15,3 +15,13 @@ export function kajianTypeLabel(type: KajianType): string {
   if (type === "KHUSUS") return "Kajian Khusus";
   return "Kajian Rutin";
 }
+
+/**
+ * True bila nama pemateri belum diisi atau hanya berisi penanda libur.
+ * Dipakai agar tampilan tidak menulis "Pemateri: Libur" saat kajian diliburkan.
+ */
+export function isPlaceholderSpeaker(name: string | null | undefined): boolean {
+  const value = (name ?? "").trim().toLowerCase();
+  if (!value) return true;
+  return ["libur", "tidak ada kajian", "-"].includes(value);
+}

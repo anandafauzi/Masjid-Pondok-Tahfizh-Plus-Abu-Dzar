@@ -8,10 +8,11 @@ import { formatDateOnlyLong, todayDateOnly } from "@/lib/datetime";
 import { nextFriday } from "@/lib/schedule-data";
 import { getPublicBundle } from "@/lib/public-data";
 import { isPrayerName, normalizePrayerName } from "@/utils/constants";
-import { kajianTypeLabel } from "@/lib/kajian-type";
+import { isPlaceholderSpeaker, kajianTypeLabel } from "@/lib/kajian-type";
 import { tarawihImamLabel } from "@/lib/tarawih";
 import {
   CalendarClock,
+  CalendarOff,
   Users,
   BookOpen,
   BookMarked,
@@ -502,12 +503,26 @@ export default async function Home() {
                             : "text-[#2d946e]"
                         }`}
                       >
-                        {k.kajianType === "LIBUR"
-                          ? "Tidak ada kajian"
-                          : k.kajianType === "KHUSUS" && k.audience
-                            ? `Untuk: ${k.audience}`
+                        {k.kajianType === "KHUSUS" && k.audience
+                          ? `Untuk: ${k.audience}`
+                          : isPlaceholderSpeaker(k.speakerName)
+                            ? "Pemateri belum dijadwalkan"
                             : `Pemateri: ${k.speakerName}`}
                       </p>
+                      {k.bookOrTopic && (
+                        <p className="mt-1 text-[11px] text-[#5c6e63]">
+                          <span className="font-semibold text-[#19261f]">
+                            Tema:{" "}
+                          </span>
+                          {k.bookOrTopic}
+                        </p>
+                      )}
+                      {k.kajianType === "LIBUR" && (
+                        <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-800">
+                          <CalendarOff className="h-3 w-3" />
+                          Kajian diliburkan
+                        </p>
+                      )}
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5c6e63]">
                         <span className="inline-flex items-center gap-1">
                           <CalendarDays className="h-3 w-3 text-[#8a6820]" />
