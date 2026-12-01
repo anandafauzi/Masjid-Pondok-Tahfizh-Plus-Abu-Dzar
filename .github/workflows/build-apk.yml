@@ -110,7 +110,7 @@ jobs:
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
-            "notes": "Jadwal kajian kini hanya tampil di Beranda; tab Info difokuskan untuk profil masjid dan pengaturan."
+            "notes": "Imam Tarawih malam ini kini tampil otomatis di Beranda dan tab Petugas selama Ramadan."
           }
           EOF
           cat latest.json

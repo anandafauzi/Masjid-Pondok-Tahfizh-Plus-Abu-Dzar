@@ -652,6 +652,13 @@ private fun kajianScheduleLabel(startDateTime: String, now: Long): String {
     return "$day · ${ApiParser.wallTime(start)}"
 }
 
+/** Format imam Tarawih, mendukung dua imam seperti tampilan web. */
+private fun tarawihImamLabel(imamName: String, imamName2: String?): String {
+    val first = imamName.trim()
+    val second = imamName2?.trim().orEmpty()
+    return if (second.isEmpty()) first else "$first & $second"
+}
+
 private data class DatedKajian(val item: Kajian, val start: Long, val end: Long)
 
 /**
@@ -754,6 +761,60 @@ private fun HomeScreen(
                     }
                 }
                 Spacer(Modifier.height(14.dp))
+            }
+            val tarawihToday = primary?.tarawihToday
+            if (primary?.isRamadan == true && tarawihToday != null) {
+                item {
+                    SectionCard(
+                        title = "Imam Tarawih Malam Ini",
+                        titleTextSize = 12,
+                        titleColor = AppColors.Emerald800,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.42f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(Modifier.background(AppColors.DutyGoldGradient)) {
+                                Box(
+                                    Modifier
+                                        .width(4.dp)
+                                        .height(58.dp)
+                                        .background(AppColors.GoldGradient),
+                                )
+                                Column(Modifier.padding(14.dp).fillMaxWidth()) {
+                                    StatusPill(
+                                        text = "Ramadan · Malam Ini",
+                                        color = AppColors.GoldDeep,
+                                        background = Color.White.copy(alpha = 0.58f),
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = tarawihImamLabel(
+                                            tarawihToday.imamName,
+                                            tarawihToday.imamName2,
+                                        ),
+                                        fontSize = 18.sp,
+                                        fontFamily = FontFamily.Serif,
+                                        color = AppColors.Ink,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    if (!tarawihToday.notes.isNullOrBlank()) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = tarawihToday.notes,
+                                            fontSize = 13.sp,
+                                            color = AppColors.Muted,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                }
             }
             item {
                 val khatibName = primary?.khutbah?.khatibName
@@ -1939,6 +2000,49 @@ private fun OfficersScreen(bundle: AppBundle) {
                                                     fontSize = 12.5.sp,
                                                     color = AppColors.Muted,
                                                 )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                }
+                            }
+                            // Tarawih hanya diketahui untuk hari ini, jadi tidak
+                            // ditampilkan saat daftar sudah beralih ke besok.
+                            val tarawih = data?.tarawihToday
+                            if (currentTab == 0 && !isTomorrow && data?.isRamadan == true && tarawih != null) {
+                                item {
+                                    FlatSectionCard(title = "Tarawih") {
+                                        Row(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(15.dp))
+                                                .background(AppColors.DutyGoldGradient)
+                                                .padding(11.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Avatar(
+                                                initials = initials(tarawih.imamName),
+                                                gold = true,
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    text = tarawihImamLabel(
+                                                        tarawih.imamName,
+                                                        tarawih.imamName2,
+                                                    ),
+                                                    fontSize = 16.sp,
+                                                    color = AppColors.Ink,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                                if (!tarawih.notes.isNullOrBlank()) {
+                                                    Spacer(Modifier.height(3.dp))
+                                                    Text(
+                                                        text = tarawih.notes,
+                                                        fontSize = 12.5.sp,
+                                                        color = AppColors.Muted,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
