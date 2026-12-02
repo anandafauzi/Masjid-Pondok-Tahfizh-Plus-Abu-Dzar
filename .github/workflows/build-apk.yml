@@ -40,22 +40,18 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm run icons:sync
 
-      # AGP 8.5.x hanya kompatibel dengan Gradle 8.x. Jangan pakai Gradle
-      # bawaan runner (9.x) karena bisa membuat build gagal.
-      - name: Setup Gradle 8.7
+      # AGP 8.13.x memerlukan Gradle 8.13+. Pakai Gradle 8.14.3 agar
+      # konsisten dengan wrapper dan kompatibel dengan Kotlin 2.3.x.
+      - name: Setup Gradle 8.14.3
         uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.14.3'
 
       - name: Prepare Gradle wrapper
         working-directory: android
         run: |
-          if [ -f "gradlew" ]; then
-            chmod +x gradlew
-          else
-            gradle wrapper --gradle-version 8.7 --distribution-type bin
-            chmod +x gradlew
-          fi
+          gradle wrapper --gradle-version 8.14.3 --distribution-type bin
+          chmod +x gradlew
           ./gradlew --version
 
       - name: Build Release APK (signed if secrets present)
@@ -112,7 +108,7 @@ jobs:
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
             "sha256": "${APK_SHA256}",
-            "notes": "Pembaruan APK kini diunduh di dalam aplikasi, diverifikasi keasliannya, lalu langsung membuka installer Android tanpa browser."
+            "notes": "Pembaruan Masjid Abu Dzar v${VERSION_NAME}: pembaruan dependensi Android, perbaikan stabilitas, dan pemeliharaan rutin."
           }
           EOF
           cat latest.json
