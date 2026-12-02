@@ -1,16 +1,19 @@
 package id.or.id.masjidabudzar
 
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /** Manifest pembaruan yang dikirim server (lihat /api/public/app-update). */
@@ -18,31 +21,28 @@ data class AppUpdateInfo(
     val versionCode: Int = 0,
     val versionName: String = "",
     val apkUrl: String = "",
+    val sha256: String = "",
     val notes: String? = null,
 )
 
-enum class UpdateDownloadStatus { RUNNING, PAUSED, SUCCESS, FAILED }
-
-data class UpdateDownloadState(
-    val status: UpdateDownloadStatus,
-    val progress: Int? = null,
+/** Hasil unduhan APK pembaruan. */
+data class UpdateDownloadResult(
+    val file: File? = null,
+    val error: String? = null,
 )
 
 /**
- * Pemeriksa dan pengunduh pembaruan APK tanpa Play Store.
+ * Pemeriksa, pengunduh, dan pemasang pembaruan APK tanpa Play Store.
  *
- * Versi 2.7.10 sempat mengunduh lalu membuka package installer langsung dari
- * aplikasi. Pola itu membuat Play Protect menandai aplikasi sebagai "hostile
- * downloader" karena aplikasi non-Play memasang APK sendiri. Mulai versi ini
- * APK diunduh lewat [DownloadManager] sistem: notifikasi unduhan diposting oleh
- * aplikasi Downloads bawaan Android, dan installer dibuka dari notifikasi itu.
- * Aplikasi ini tidak meminta izin REQUEST_INSTALL_PACKAGES sehingga tidak
- * dianggap sebagai pemasang APK.
+ * APK diunduh langsung ke penyimpanan privat aplikasi, diverifikasi
+ * SHA-256/nama paket/versi, lalu dibuka lewat package installer Android.
+ * Jika file unduhan dihapus, aplikasi akan mengunduhnya lagi (tidak bergantung
+ * pada riwayat DownloadManager).
  */
 object AppUpdater {
     private const val USER_AGENT = "MasjidAbuDzarApp/1.0"
+    private const val UPDATE_DIR = "updates"
     private const val APK_MIME = "application/vnd.android.package-archive"
-    private const val FILE_PREFIX = "Masjid-Abu-Dzar-v"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -85,136 +85,207 @@ object AppUpdater {
         return url.takeIf { it.startsWith("https://") }
     }
 
-    private fun fileName(info: AppUpdateInfo): String {
+    private fun updateFile(context: Context, info: AppUpdateInfo): File {
+        val dir = File(context.filesDir, UPDATE_DIR).apply { mkdirs() }
         val version = info.versionName.trim().replace(Regex("[^A-Za-z0-9._-]"), "_")
-        return "$FILE_PREFIX$version.apk"
+        return File(dir, "Masjid-Abu-Dzar-v$version.apk")
     }
 
-    /**
-     * Mulai unduhan lewat DownloadManager sistem. Notifikasi progres dan
-     * notifikasi "unduhan selesai" diposting oleh aplikasi Downloads Android,
-     * jadi paket installer tidak dijalankan oleh aplikasi ini.
-     *
-     * @return ID unduhan, atau null bila gagal memulai.
-     */
-    suspend fun enqueueDownload(context: Context, info: AppUpdateInfo): Long? =
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") {
+            String.format(Locale.US, "%02x", it)
+        }
+    }
+
+    private fun normalizedHash(info: AppUpdateInfo): String =
+        info.sha256.trim().lowercase(Locale.US)
+
+    /** File APK yang sudah ada dan lolos verifikasi hash (bila hash tersedia). */
+    suspend fun existingDownload(context: Context, info: AppUpdateInfo): File? =
         withContext(Dispatchers.IO) {
-            val url = downloadUrl(info) ?: return@withContext null
             runCatching {
-                val name = fileName(info)
-                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.let { dir ->
-                    dir.listFiles()?.forEach { file ->
-                        if (file.name.startsWith(FILE_PREFIX) && file.name != name) {
-                            file.delete()
+                val file = updateFile(context, info)
+                if (!file.exists() || file.length() <= 0L) return@withContext null
+                val expected = normalizedHash(info)
+                if (expected.isNotEmpty() && expected != sha256(file)) {
+                    file.delete()
+                    return@withContext null
+                }
+                file
+            }.getOrNull()
+        }
+
+    /**
+     * Unduh APK pembaruan. File lama untuk versi lain dibersihkan. Bila file
+     * untuk versi ini sudah ada (mis. unduhan sebelumnya), file dipakai ulang.
+     */
+    suspend fun download(
+        context: Context,
+        info: AppUpdateInfo,
+        onProgress: (Int?) -> Unit,
+    ): UpdateDownloadResult = withContext(Dispatchers.IO) {
+        existingDownload(context, info)?.let { file ->
+            onProgress(100)
+            return@withContext UpdateDownloadResult(file = file)
+        }
+        val url = downloadUrl(info)
+            ?: return@withContext UpdateDownloadResult(
+                error = "URL pembaruan tidak valid.",
+            )
+        runCatching {
+            val target = updateFile(context, info)
+            val dir = target.parentFile
+                ?: return@withContext UpdateDownloadResult(
+                    error = "Penyimpanan pembaruan tidak tersedia.",
+                )
+            dir.listFiles()?.forEach { file ->
+                if (file.name != target.name &&
+                    (file.name.endsWith(".apk") || file.name.endsWith(".part"))
+                ) {
+                    file.delete()
+                }
+            }
+            val temp = File(dir, "${target.name}.part")
+            if (temp.exists()) temp.delete()
+
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", USER_AGENT)
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext UpdateDownloadResult(
+                        error = "Unduhan gagal (${response.code}). Coba lagi.",
+                    )
+                }
+                val body = response.body
+                    ?: return@withContext UpdateDownloadResult(
+                        error = "Unduhan kosong. Coba lagi.",
+                    )
+                val total = body.contentLength()
+                val digest = MessageDigest.getInstance("SHA-256")
+                temp.outputStream().use { output ->
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        var written = 0L
+                        var lastPercent = -1
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            digest.update(buffer, 0, read)
+                            written += read
+                            if (total > 0) {
+                                val percent =
+                                    ((written * 100) / total).toInt().coerceIn(0, 100)
+                                if (percent != lastPercent) {
+                                    lastPercent = percent
+                                    withContext(Dispatchers.Main) { onProgress(percent) }
+                                }
+                            }
                         }
                     }
-                    File(dir, name).takeIf { it.exists() }?.delete()
                 }
-                val manager = context.getSystemService(DownloadManager::class.java)
-                    ?: return@withContext null
-                val request = DownloadManager.Request(Uri.parse(url))
-                    .setTitle("Pembaruan Masjid Abu Dzar ${info.versionName}")
-                    .setDescription(
-                        "Mengunduh APK pembaruan. Ketuk notifikasi setelah selesai untuk memasang.",
-                    )
-                    .setMimeType(APK_MIME)
-                    .setNotificationVisibility(
-                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
-                    )
-                    .setDestinationInExternalFilesDir(
-                        context,
-                        Environment.DIRECTORY_DOWNLOADS,
-                        name,
-                    )
-                    .setAllowedOverMetered(true)
-                    .setAllowedOverRoaming(false)
-                    .addRequestHeader("User-Agent", USER_AGENT)
-                manager.enqueue(request)
-            }.getOrNull()
-        }
 
-    /** Baca progres unduhan dari DownloadManager. */
-    suspend fun downloadState(context: Context, id: Long): UpdateDownloadState =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val manager = context.getSystemService(DownloadManager::class.java)
-                    ?: return@withContext UpdateDownloadState(UpdateDownloadStatus.FAILED)
-                manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
-                    if (!cursor.moveToFirst()) {
-                        return@withContext UpdateDownloadState(UpdateDownloadStatus.FAILED)
-                    }
-                    val status = cursor.getInt(
-                        cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS),
-                    )
-                    val downloaded = cursor.getLong(
-                        cursor.getColumnIndexOrThrow(
-                            DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR,
-                        ),
-                    )
-                    val total = cursor.getLong(
-                        cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
-                    )
-                    val progress = if (total > 0) {
-                        ((downloaded * 100) / total).toInt().coerceIn(0, 100)
-                    } else {
-                        null
-                    }
-                    when (status) {
-                        DownloadManager.STATUS_SUCCESSFUL ->
-                            UpdateDownloadState(UpdateDownloadStatus.SUCCESS, 100)
-                        DownloadManager.STATUS_FAILED ->
-                            UpdateDownloadState(UpdateDownloadStatus.FAILED)
-                        DownloadManager.STATUS_PAUSED ->
-                            UpdateDownloadState(UpdateDownloadStatus.PAUSED, progress)
-                        else ->
-                            UpdateDownloadState(UpdateDownloadStatus.RUNNING, progress)
-                    }
+                val actualHash = digest.digest().joinToString("") {
+                    String.format(Locale.US, "%02x", it)
                 }
-            }.getOrElse { UpdateDownloadState(UpdateDownloadStatus.FAILED) }
-        }
-
-    /**
-     * Cari unduhan versi ini yang masih berjalan atau sudah selesai, misalnya
-     * setelah aplikasi dibuka ulang. Notifikasi DownloadManager tetap bisa
-     * diketuk untuk memasang.
-     */
-    suspend fun findDownload(context: Context, info: AppUpdateInfo): Long? =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val manager = context.getSystemService(DownloadManager::class.java)
-                    ?: return@withContext null
-                val name = fileName(info)
-                manager.query(DownloadManager.Query()).use { cursor ->
-                    val statusIdx = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
-                    val localIdx =
-                        cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
-                    val idIdx = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
-                    var found: Long? = null
-                    while (cursor.moveToNext()) {
-                        val status = cursor.getInt(statusIdx)
-                        val usable = status == DownloadManager.STATUS_SUCCESSFUL ||
-                            status == DownloadManager.STATUS_RUNNING ||
-                            status == DownloadManager.STATUS_PAUSED ||
-                            status == DownloadManager.STATUS_PENDING
-                        if (!usable) continue
-                        val local = cursor.getString(localIdx).orEmpty()
-                        if (!local.endsWith("/$name")) continue
-                        val id = cursor.getLong(idIdx)
-                        if (found == null || id > found) found = id
-                    }
-                    found
+                val expectedHash = normalizedHash(info)
+                if (expectedHash.isNotEmpty() && expectedHash != actualHash) {
+                    temp.delete()
+                    return@withContext UpdateDownloadResult(
+                        error = "File unduhan tidak valid (SHA-256 tidak cocok). Coba lagi.",
+                    )
                 }
-            }.getOrNull()
-        }
 
-    /**
-     * Buka daftar unduhan sistem sebagai cadangan bila notifikasi unduhan tidak
-     * terlihat. Ini bukan browser; pemasangan tetap lewat aplikasi Downloads.
-     */
-    fun openDownloads(context: Context): Boolean {
-        val intent = Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (target.exists()) target.delete()
+                if (!temp.renameTo(target)) {
+                    temp.copyTo(target, overwrite = true)
+                    temp.delete()
+                }
+
+                validateApk(context, target, info)?.let { problem ->
+                    target.delete()
+                    return@withContext UpdateDownloadResult(error = problem)
+                }
+
+                withContext(Dispatchers.Main) { onProgress(100) }
+                UpdateDownloadResult(file = target)
+            }
+        }.getOrElse {
+            UpdateDownloadResult(error = "Unduhan gagal. Periksa koneksi lalu coba lagi.")
+        }
+    }
+
+    /** Pastikan APK yang diunduh benar-benar paket aplikasi ini dengan versi yang diminta. */
+    private fun validateApk(context: Context, file: File, info: AppUpdateInfo): String? {
+        val archive = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+            ?: return "File APK tidak valid."
+        if (archive.packageName != context.packageName) {
+            return "Paket APK tidak cocok dengan aplikasi ini."
+        }
+        @Suppress("DEPRECATION")
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archive.longVersionCode
+        } else {
+            archive.versionCode.toLong()
+        }
+        if (versionCode != info.versionCode.toLong()) {
+            return "Versi APK tidak cocok dengan manifest pembaruan."
+        }
+        return null
+    }
+
+    /** True bila aplikasi boleh membuka package installer. */
+    fun canInstall(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
+
+    /** Intent pengaturan "Install unknown apps" untuk aplikasi ini (null bila tidak tersedia). */
+    fun installPermissionIntent(context: Context): Intent? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+            .setData(Uri.parse("package:${context.packageName}"))
+        return intent.takeIf {
+            context.packageManager.resolveActivity(it, 0) != null
+        }
+    }
+
+    /** Buka pengaturan "Install unknown apps" untuk aplikasi ini. */
+    fun requestInstallPermission(context: Context): Boolean {
+        val intent = installPermissionIntent(context) ?: return false
         return runCatching {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Buka package installer untuk APK yang sudah diverifikasi. */
+    fun install(context: Context, file: File): Boolean {
+        if (!canInstall(context)) {
+            requestInstallPermission(context)
+            return false
+        }
+        return runCatching {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, APK_MIME)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             context.startActivity(intent)
             true
         }.getOrDefault(false)

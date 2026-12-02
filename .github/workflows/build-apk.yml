@@ -105,12 +105,14 @@ jobs:
           VERSION_CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
           VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/app-release.apk"
+          APK_SHA256=$(sha256sum app/build/outputs/apk/release/app-release.apk | cut -d' ' -f1)
           cat > latest.json <<EOF
           {
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
-            "notes": "Nama kota di dialog pilih kota kini terbaca di mode gelap. Pembaruan APK juga diunduh langsung di dalam aplikasi tanpa browser."
+            "sha256": "${APK_SHA256}",
+            "notes": "Pembaruan APK kini diunduh di dalam aplikasi, diverifikasi keasliannya, lalu langsung membuka installer Android tanpa browser."
           }
           EOF
           cat latest.json

@@ -161,18 +161,19 @@ kemampuan native:
   sehingga notifikasi tetap punya data petugas setelah shalat terakhir.
   **Perubahan endpoint ini ikut terdeploy bersama aplikasi web.**
 - **Pembaruan dalam aplikasi**: aplikasi mengecek
-  `/api/public/app-update`, lalu mengunduh APK GitHub Release lewat
-  `DownloadManager` sistem tanpa membuka browser. Notifikasi progres dan
-  "unduhan selesai" diposting oleh aplikasi Downloads Android, sehingga
-  pengguna tinggal mengetuk notifikasi tersebut untuk membuka installer.
-  Aplikasi **tidak** meminta `REQUEST_INSTALL_PACKAGES` dan tidak memasang APK
-  sendiri, supaya Play Protect tidak menandainya sebagai pemasang APK
-  (peringatan "aplikasi berbahaya").
+  `/api/public/app-update`, mengunduh APK GitHub Release langsung ke
+  penyimpanan privat aplikasi (tanpa browser), memverifikasi **SHA-256**, nama
+  paket, dan nomor versi, lalu membuka installer Android secara otomatis.
+  File unduhan disimpan di `filesDir/updates`; bila file dihapus, aplikasi
+  mengunduhnya lagi. Aplikasi memakai `REQUEST_INSTALL_PACKAGES` hanya untuk
+  memasang APK resmi dari rilis masjid ini. Play Protect tetap bisa memindai
+  APK non-Play, jadi build harus selalu bersih dan ditandatangani dengan
+  keystore resmi.
 
 ### Merilis versi Android baru
 
 1. Naikkan `versionCode` dan `versionName` di
-   `android/app/build.gradle.kts` (mis. `41` → `42`, `2.7.13` → `2.7.14`).
+   `android/app/build.gradle.kts` (mis. `42` → `43`, `2.7.14` → `2.7.15`).
 2. Sesuaikan teks `notes` pada step **Prepare update manifest** di
    `.github/workflows/build-apk.yml` agar pengguna tahu isi pembaruan.
 3. Commit perubahan, lalu push tag:
@@ -181,10 +182,12 @@ kemampuan native:
    git tag android-v2.7.7
    git push origin android-v2.7.7
    ```
-4. Workflow **Build Android APK** akan membangun APK signed, membuat GitHub
-   Release, dan mengunggah `app-release.apk` + `latest.json`.
+4. Workflow **Build Android APK** akan membangun APK signed, menghitung
+   SHA-256, membuat GitHub Release, dan mengunggah `app-release.apk` +
+   `latest.json` (berisi hash APK).
 5. Aplikasi versi lama akan menampilkan pembaruan pada pengecekan berikutnya,
-   lalu mengunduh APK di dalam aplikasi; pasang dari notifikasi unduhan.
+   lalu mengunduh, memverifikasi, dan membuka installer Android di dalam
+   aplikasi.
 
 Build APK debug/lokal (butuh JDK 17 dan Android SDK):
 

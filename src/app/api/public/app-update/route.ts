@@ -17,13 +17,20 @@ export interface AppUpdateManifest {
   versionCode: number;
   versionName: string;
   apkUrl: string;
+  sha256: string;
   notes: string | null;
 }
 
 let cached: { at: number; manifest: AppUpdateManifest } | null = null;
 
 function emptyManifest(): AppUpdateManifest {
-  return { versionCode: 0, versionName: "", apkUrl: "", notes: null };
+  return {
+    versionCode: 0,
+    versionName: "",
+    apkUrl: "",
+    sha256: "",
+    notes: null,
+  };
 }
 
 function readString(value: unknown): string {
@@ -45,6 +52,7 @@ function normalizeManifest(value: unknown): AppUpdateManifest {
     versionCode: Number.isFinite(versionCode) ? Math.max(0, versionCode) : 0,
     versionName: readString(data.versionName),
     apkUrl: readString(data.apkUrl),
+    sha256: readString(data.sha256).toLowerCase(),
     notes: readString(data.notes) || null,
   };
 }

@@ -118,9 +118,8 @@ import id.or.id.masjidabudzar.PrayerDay
 import id.or.id.masjidabudzar.PrayerEngine
 import id.or.id.masjidabudzar.ReminderConfig
 import id.or.id.masjidabudzar.TvData
-import id.or.id.masjidabudzar.UpdateDownloadStatus
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.DayOfWeek
 import java.util.Locale
 import kotlin.math.abs
@@ -166,7 +165,8 @@ fun MasjidApp(
     var updateChecked by remember { mutableStateOf(false) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
     var updateMessageIsError by remember { mutableStateOf(false) }
-    var updateDownloadId by remember { mutableStateOf<Long?>(null) }
+    var updateFile by remember { mutableStateOf<File?>(null) }
+    var updateDownloading by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableStateOf<Int?>(null) }
     var updateReady by remember { mutableStateOf(false) }
 
@@ -234,90 +234,94 @@ fun MasjidApp(
             updateChecking = false
             updateChecked = true
             if (found != null) {
-                val existing = AppUpdater.findDownload(context, found)
+                // File unduhan lama (bila belum dihapus) dipakai ulang setelah
+                // diverifikasi SHA-256, jadi tidak perlu mengunduh lagi.
+                val existing = AppUpdater.existingDownload(context, found)
                 if (existing != null) {
-                    val state = AppUpdater.downloadState(context, existing)
-                    when (state.status) {
-                        UpdateDownloadStatus.SUCCESS -> {
-                            updateDownloadId = existing
-                            updateReady = true
-                            updateProgress = 100
-                            updateMessage = "APK sudah diunduh. " +
-                                "Ketuk notifikasi unduhan untuk memasang."
-                        }
-                        UpdateDownloadStatus.RUNNING, UpdateDownloadStatus.PAUSED -> {
-                            updateDownloadId = existing
-                            updateProgress = state.progress
-                            updateMessage = "Melanjutkan unduhan pembaruan… (lihat notifikasi)"
-                        }
-                        UpdateDownloadStatus.FAILED -> Unit
-                    }
+                    updateFile = existing
+                    updateReady = true
+                    updateProgress = 100
+                    updateMessage = "APK sudah siap. Ketuk Pasang."
                 }
             }
         }
     }
 
-    // APK diunduh lewat DownloadManager sistem. Notifikasi unduhan diposting
-    // oleh aplikasi Downloads Android, jadi aplikasi ini tidak perlu izin
-    // REQUEST_INSTALL_PACKAGES dan tidak dianggap Play Protect sebagai pemasang.
-    fun startUpdateDownload() {
-        val info = updateInfo ?: return
-        if (updateReady) {
-            if (!AppUpdater.openDownloads(context)) {
-                updateMessage = "Buka notifikasi unduhan untuk memasang APK."
-            }
+    fun openInstaller(file: File) {
+        if (AppUpdater.install(context, file)) {
+            updateMessage = "Installer Android dibuka. Ikuti langkah pemasangan."
+            updateMessageIsError = false
+        } else {
+            updateMessage =
+                "Unduhan siap. Izinkan \"Pasang aplikasi tidak dikenal\" lalu ketuk Pasang lagi."
+            updateMessageIsError = true
+        }
+    }
+
+    // Setelah pengguna kembali dari layar izin, langsung buka installer bila
+    // izin sudah diberikan sehingga tidak perlu menekan tombol lagi.
+    val installPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        val file = updateFile
+        if (file != null && AppUpdater.canInstall(context)) {
+            openInstaller(file)
+        }
+    }
+
+    fun installUpdate(file: File) {
+        if (AppUpdater.canInstall(context)) {
+            openInstaller(file)
             return
         }
-        if (updateDownloadId != null) return
-        updateMessage = "Menyiapkan unduhan…"
+        val intent = AppUpdater.installPermissionIntent(context)
+        if (intent == null) {
+            openInstaller(file)
+            return
+        }
+        updateMessage = "Izinkan \"Pasang aplikasi tidak dikenal\" untuk aplikasi ini."
+        updateMessageIsError = false
+        installPermissionLauncher.launch(intent)
+    }
+
+    // APK diunduh langsung ke penyimpanan privat aplikasi, diverifikasi
+    // SHA-256/nama paket/versi, lalu installer dibuka dari aplikasi. Tidak ada
+    // browser dan tidak bergantung pada riwayat DownloadManager.
+    fun startUpdateDownload() {
+        val info = updateInfo ?: return
+        val ready = updateFile
+        if (ready != null) {
+            installUpdate(ready)
+            return
+        }
+        if (updateDownloading) return
+        updateDownloading = true
+        updateProgress = 0
+        updateMessage = "Mengunduh pembaruan…"
         updateMessageIsError = false
         scope.launch {
-            val id = AppUpdater.enqueueDownload(context, info)
-            if (id == null) {
-                updateMessage = "Unduhan tidak bisa dimulai. Periksa koneksi lalu coba lagi."
+            val result = AppUpdater.download(context, info) { percent ->
+                updateProgress = percent
+            }
+            updateDownloading = false
+            val file = result.file
+            if (file == null) {
+                updateProgress = null
+                updateMessage = result.error
+                    ?: "Unduhan gagal. Periksa koneksi lalu coba lagi."
                 updateMessageIsError = true
             } else {
-                updateDownloadId = id
-                updateProgress = 0
-                updateMessage = "Mengunduh pembaruan… progres juga tampil di notifikasi."
+                updateFile = file
+                updateReady = true
+                updateProgress = 100
+                updateMessage = "Unduhan selesai. Ketuk Pasang."
+                installUpdate(file)
             }
         }
     }
 
     LaunchedEffect(Unit) {
         checkForUpdate()
-    }
-
-    LaunchedEffect(updateDownloadId) {
-        val id = updateDownloadId ?: return@LaunchedEffect
-        if (updateReady) return@LaunchedEffect
-        while (true) {
-            val state = AppUpdater.downloadState(context, id)
-            when (state.status) {
-                UpdateDownloadStatus.RUNNING, UpdateDownloadStatus.PAUSED -> {
-                    updateProgress = state.progress
-                    updateMessage = state.progress?.let {
-                        "Mengunduh pembaruan… $it% (lihat notifikasi)"
-                    } ?: "Mengunduh pembaruan… (lihat notifikasi)"
-                    delay(700)
-                }
-                UpdateDownloadStatus.SUCCESS -> {
-                    updateProgress = 100
-                    updateReady = true
-                    updateMessage =
-                        "Unduhan selesai. Ketuk notifikasi unduhan untuk memasang APK."
-                    updateMessageIsError = false
-                    break
-                }
-                UpdateDownloadStatus.FAILED -> {
-                    updateDownloadId = null
-                    updateProgress = null
-                    updateMessage = "Unduhan gagal. Periksa koneksi lalu coba lagi."
-                    updateMessageIsError = true
-                    break
-                }
-            }
-        }
     }
 
     // Animasi pergerakan slide mulus tanpa guncangan kasar (damping ratio 1.0 = no bouncy)
@@ -1172,7 +1176,7 @@ private fun UpdateAvailableCard(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "APK diunduh di dalam aplikasi, lalu dipasang dari notifikasi unduhan.",
+                    "APK diunduh di dalam aplikasi, lalu installer Android langsung terbuka.",
                     fontSize = 11.5.sp,
                     color = AppColors.Muted,
                 )
@@ -1198,7 +1202,7 @@ private fun UpdateAvailableCard(
             ) {
                 Text(
                     text = when {
-                        ready -> "Buka"
+                        ready -> "Pasang"
                         progress != null -> "…"
                         else -> "Unduh"
                     },
@@ -3008,8 +3012,8 @@ private fun InfoScreen(
                             if (updateInfo != null) {
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    "APK diunduh lewat DownloadManager Android tanpa membuka browser. " +
-                                        "Setelah selesai, ketuk notifikasi unduhan untuk memasang.",
+                                    "APK diunduh di dalam aplikasi tanpa membuka browser, lalu " +
+                                        "diperiksa keasliannya sebelum installer Android dibuka.",
                                     fontSize = 11.5.sp,
                                     color = AppColors.Muted,
                                 )
@@ -3045,7 +3049,7 @@ private fun InfoScreen(
                         ) {
                             Text(
                                 text = when {
-                                    updateInfo != null && updateReady -> "Buka"
+                                    updateInfo != null && updateReady -> "Pasang"
                                     updateInfo != null && updateProgress != null -> "…"
                                     updateInfo != null -> "Unduh"
                                     updateChecking -> "Memeriksa…"
