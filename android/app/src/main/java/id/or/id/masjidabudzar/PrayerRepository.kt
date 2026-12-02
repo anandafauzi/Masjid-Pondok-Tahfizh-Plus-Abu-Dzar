@@ -22,10 +22,17 @@ data class AppBundle(
     val hijriCorrection: Int = 0,
     val notificationsEnabled: Boolean = true,
     val offline: Boolean = true,
+    val localMode: Boolean = false,
+    val localLocation: LocalPrayerLocation? = null,
+    val timeZone: String = LocalPrayerTimes.DEFAULT_ZONE,
 ) {
     val primary: TvData? get() = snapshots.firstOrNull()
 
     fun now(): Long = System.currentTimeMillis() + clockOffset
+
+    fun zone(): java.time.ZoneId = LocalPrayerTimes.zoneOf(timeZone)
+
+    fun zoneLabel(): String = LocalPrayerTimes.zoneLabel(timeZone)
 }
 
 class PrayerRepository(context: Context) {
@@ -53,7 +60,18 @@ class PrayerRepository(context: Context) {
     val bundle: Flow<AppBundle> = settings.prefs.map { p ->
         val today = if (p.todayJson.isBlank()) null else ApiParser.parse(p.todayJson)
         val tomorrow = if (p.tomorrowJson.isBlank()) null else ApiParser.parse(p.tomorrowJson)
-        val snapshots = listOfNotNull(today, tomorrow)
+        val baseSnapshots = listOfNotNull(today, tomorrow)
+        val localLocation = LocalPrayerLocation.fromPrefs(p)
+        val localActive = p.localMode && localLocation != null
+        val snapshots = if (localActive) {
+            LocalPrayerTimes.overlayAll(
+                base = baseSnapshots,
+                location = localLocation!!,
+                now = System.currentTimeMillis() + p.clockOffset,
+            )
+        } else {
+            baseSnapshots
+        }
         AppBundle(
             snapshots = snapshots,
             donation = if (p.donationJson.isBlank()) {
@@ -65,7 +83,10 @@ class PrayerRepository(context: Context) {
             clockOffset = p.clockOffset,
             hijriCorrection = p.hijriCorrection,
             notificationsEnabled = p.notificationsEnabled,
-            offline = snapshots.isEmpty() || !isOnline(appContext),
+            offline = baseSnapshots.isEmpty() || !isOnline(appContext),
+            localMode = localActive,
+            localLocation = localLocation,
+            timeZone = if (localActive) localLocation!!.timeZone else LocalPrayerTimes.DEFAULT_ZONE,
         )
     }
 
@@ -138,6 +159,14 @@ class PrayerRepository(context: Context) {
     }
 
     fun isOnline(): Boolean = isOnline(appContext)
+
+    /** Dipakai setelah pengaturan lokasi berubah agar alarm langsung ikut pindah. */
+    suspend fun rescheduleReminders() {
+        PrayerReminderScheduler.scheduleNext(appContext, this)
+        if (settings.prefsAfterMigration().notificationsEnabled) {
+            PrayerReminderService.start(appContext)
+        }
+    }
 
     companion object {
         fun isOnline(context: Context): Boolean {

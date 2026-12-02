@@ -2,6 +2,7 @@ package id.or.id.masjidabudzar
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -25,6 +26,11 @@ data class AppPrefs(
     val adhanSoundEnabled: Boolean = true,
     val adhanVolume: Float = 0.8f,
     val muadzinId: String = "makkah",
+    val localMode: Boolean = false,
+    val localLocationLabel: String = "",
+    val localLatitude: Double = 0.0,
+    val localLongitude: Double = 0.0,
+    val localTimeZone: String = "",
 )
 
 class AppSettings(private val context: Context) {
@@ -39,6 +45,11 @@ class AppSettings(private val context: Context) {
         private val KEY_ADZAN_SOUND = booleanPreferencesKey("adzan_sound_enabled")
         private val KEY_ADZAN_VOLUME = floatPreferencesKey("adzan_volume")
         private val KEY_MUADZIN_ID = stringPreferencesKey("muadzin_id")
+        private val KEY_LOCAL_MODE = booleanPreferencesKey("local_prayer_mode")
+        private val KEY_LOCAL_LABEL = stringPreferencesKey("local_prayer_label")
+        private val KEY_LOCAL_LAT = doublePreferencesKey("local_prayer_latitude")
+        private val KEY_LOCAL_LON = doublePreferencesKey("local_prayer_longitude")
+        private val KEY_LOCAL_TZ = stringPreferencesKey("local_prayer_timezone")
         private val KEY_LEGACY_MIGRATED = booleanPreferencesKey("legacy_reminder_settings_migrated")
     }
 
@@ -54,6 +65,11 @@ class AppSettings(private val context: Context) {
             adhanSoundEnabled = p[KEY_ADZAN_SOUND] ?: true,
             adhanVolume = (p[KEY_ADZAN_VOLUME] ?: 0.8f).coerceIn(0f, 1f),
             muadzinId = p[KEY_MUADZIN_ID]?.takeIf { it.isNotBlank() } ?: "makkah",
+            localMode = p[KEY_LOCAL_MODE] ?: false,
+            localLocationLabel = p[KEY_LOCAL_LABEL] ?: "",
+            localLatitude = p[KEY_LOCAL_LAT] ?: 0.0,
+            localLongitude = p[KEY_LOCAL_LON] ?: 0.0,
+            localTimeZone = p[KEY_LOCAL_TZ] ?: "",
         )
     }
 
@@ -92,6 +108,20 @@ class AppSettings(private val context: Context) {
 
     suspend fun setMuadzinId(value: String) {
         context.abuDzarDataStore.edit { it[KEY_MUADZIN_ID] = value }
+    }
+
+    suspend fun setLocalMode(enabled: Boolean) {
+        context.abuDzarDataStore.edit { it[KEY_LOCAL_MODE] = enabled }
+    }
+
+    suspend fun saveLocalLocation(location: LocalPrayerLocation) {
+        context.abuDzarDataStore.edit { p ->
+            p[KEY_LOCAL_LABEL] = location.label
+            p[KEY_LOCAL_LAT] = location.latitude
+            p[KEY_LOCAL_LON] = location.longitude
+            p[KEY_LOCAL_TZ] = location.timeZone
+            p[KEY_LOCAL_MODE] = true
+        }
     }
 
     suspend fun setHijriCorrection(value: Int) {

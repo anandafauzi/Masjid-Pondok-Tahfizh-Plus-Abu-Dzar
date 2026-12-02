@@ -1,10 +1,14 @@
 package id.or.id.masjidabudzar.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -33,11 +37,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -57,11 +63,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -92,6 +101,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import id.or.id.masjidabudzar.ApiParser
 import id.or.id.masjidabudzar.BuildConfig
 import id.or.id.masjidabudzar.AppBundle
@@ -101,6 +111,9 @@ import id.or.id.masjidabudzar.CountdownState
 import id.or.id.masjidabudzar.DonationInfo
 import id.or.id.masjidabudzar.HijriUtil
 import id.or.id.masjidabudzar.Kajian
+import id.or.id.masjidabudzar.LocalPrayerLocation
+import id.or.id.masjidabudzar.LocalPrayerLocator
+import id.or.id.masjidabudzar.LocalPrayerTimes
 import id.or.id.masjidabudzar.PrayerDay
 import id.or.id.masjidabudzar.PrayerEngine
 import id.or.id.masjidabudzar.ReminderConfig
@@ -150,6 +163,59 @@ fun MasjidApp(
     var updateChecking by remember { mutableStateOf(false) }
     var updateChecked by remember { mutableStateOf(false) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
+
+    var locating by remember { mutableStateOf(false) }
+    var locationMessage by remember { mutableStateOf<String?>(null) }
+    var showCityPicker by remember { mutableStateOf(false) }
+
+    fun startLocationDetection() {
+        if (locating) return
+        locating = true
+        locationMessage = null
+        scope.launch {
+            val location = LocalPrayerLocator.locate(context)
+            locating = false
+            if (location != null) {
+                locationMessage = "Jadwal lokal: ${location.label}"
+                viewModel.setLocalLocation(location)
+            } else {
+                locationMessage = "Lokasi tidak terdeteksi. Aktifkan GPS atau pilih kota manual."
+            }
+        }
+    }
+
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            startLocationDetection()
+        } else {
+            locationMessage = "Izin lokasi ditolak. Pilih kota secara manual."
+        }
+    }
+
+    fun requestLocation() {
+        val fine = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) {
+            startLocationDetection()
+        } else {
+            locationPermission.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
+    }
 
     fun checkForUpdate() {
         if (updateChecking) return
@@ -273,6 +339,19 @@ fun MasjidApp(
                                 }
                             },
                             onRefresh = { viewModel.refresh() },
+                            locating = locating,
+                            locationMessage = locationMessage,
+                            onLocalModeChange = { enabled ->
+                                if (!enabled) {
+                                    viewModel.setLocalMode(false)
+                                } else if (bundle.localLocation != null) {
+                                    viewModel.setLocalMode(true)
+                                } else {
+                                    requestLocation()
+                                }
+                            },
+                            onDetectLocation = { requestLocation() },
+                            onOpenCityPicker = { showCityPicker = true },
                             updateInfo = updateInfo,
                             updateChecking = updateChecking,
                             updateChecked = updateChecked,
@@ -284,6 +363,17 @@ fun MasjidApp(
                 }
             }
         }
+    }
+
+    if (showCityPicker) {
+        CityPickerDialog(
+            onDismiss = { showCityPicker = false },
+            onSelect = { location ->
+                showCityPicker = false
+                locationMessage = "Jadwal lokal: ${location.label}"
+                viewModel.setLocalLocation(location)
+            },
+        )
     }
 }
 
@@ -684,7 +774,11 @@ private fun HomeScreen(
             ScreenTopBar(
                 title = bundle.primary?.mosque?.name?.takeIf { it.isNotBlank() }
                     ?: "Masjid Pondok Tahfizh Plus Abu Dzar",
-                subtitle = if (bundle.offline) "Mode Offline · Data tersimpan" else "Rumpin, Kab. Bogor · Waktu Indonesia Barat",
+                subtitle = when {
+                    bundle.localMode -> "Jadwal lokal · ${bundle.localLocation?.label.orEmpty()} (${bundle.zoneLabel()})"
+                    bundle.offline -> "Mode Offline · Data tersimpan"
+                    else -> "Rumpin, Kab. Bogor · Waktu Indonesia Barat"
+                },
                 onRefresh = onRefresh,
                 titleTextSize = 16,
                 subtitleTextSize = 12,
@@ -720,21 +814,23 @@ private fun HomeScreen(
                 PrayerStrip(data = primary, activeLabel = state?.prayerLabel)
                 Spacer(Modifier.height(14.dp))
             }
-            item {
-                SectionCard(
-                    title = "Petugas Shalat ${state?.prayerLabel ?: "Hari Ini"}",
-                    titleTextSize = 12,
-                    titleColor = AppColors.Emerald800,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            if (!bundle.localMode) {
+                item {
+                    SectionCard(
+                        title = "Petugas Shalat ${state?.prayerLabel ?: "Hari Ini"}",
+                        titleTextSize = 12,
+                        titleColor = AppColors.Emerald800,
                     ) {
-                        DutyCard(label = "Imam", name = state?.imamName.orEmpty())
-                        DutyCard(label = "Muadzin", name = state?.muadzinName.orEmpty(), gold = true)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DutyCard(label = "Imam", name = state?.imamName.orEmpty())
+                            DutyCard(label = "Muadzin", name = state?.muadzinName.orEmpty(), gold = true)
+                        }
                     }
+                    Spacer(Modifier.height(14.dp))
                 }
-                Spacer(Modifier.height(14.dp))
             }
             // Server hanya mengisi tarawihToday pada malam Tarawih, termasuk
             // malam sebelum 1 Ramadhan, sehingga tidak perlu cek bulan lagi.
@@ -1083,7 +1179,11 @@ private fun HeroCard(bundle: AppBundle, state: CountdownState?, now: Long) {
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = mosqueName.uppercase(Locale.ROOT),
+                        text = if (bundle.localMode) {
+                            bundle.localLocation?.label.orEmpty().uppercase(Locale.ROOT)
+                        } else {
+                            mosqueName.uppercase(Locale.ROOT)
+                        },
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.GoldSoft,
@@ -1121,10 +1221,19 @@ private fun HeroCard(bundle: AppBundle, state: CountdownState?, now: Long) {
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = ApiParser.gregorian(now),
+                    text = ApiParser.gregorian(now, bundle.zone()),
                     fontSize = 13.sp,
                     color = AppColors.WhiteSoft.copy(alpha = 0.82f),
                 )
+                if (bundle.localMode) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Jadwal lokal · ${bundle.zoneLabel()}",
+                        fontSize = 12.sp,
+                        color = AppColors.GoldSoft.copy(alpha = 0.9f),
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
 
                 Spacer(Modifier.height(20.dp))
 
@@ -1352,7 +1461,11 @@ private fun ScheduleScreen(
         topBar = {
             ScreenTopBar(
                 title = "Jadwal Shalat",
-                subtitle = ApiParser.gregorian(now),
+                subtitle = if (bundle.localMode) {
+                    "${ApiParser.gregorian(now, bundle.zone())} · ${bundle.zoneLabel()}"
+                } else {
+                    ApiParser.gregorian(now, bundle.zone())
+                },
                 onRefresh = onRefresh,
             )
         },
@@ -1449,12 +1562,12 @@ private fun ScheduleScreen(
                             } else {
                                 items(week.size) { index ->
                                     val day = week[index]
-                                    val dateMillis = ApiParser.instant("${day.date}T00:00:00Z")
-                                        ?: now + index * 86_400_000L
+                                    val dateMillis = ApiParser.atWallTime(day.date, "00:00", bundle.zone())
+                                        ?: (now + index * 86_400_000L)
                                     val dayTitle = if (index == 0) {
-                                        "Hari Ini · ${ApiParser.shortDate(dateMillis)}"
+                                        "Hari Ini · ${ApiParser.shortDate(dateMillis, bundle.zone())}"
                                     } else {
-                                        ApiParser.shortDate(dateMillis)
+                                        ApiParser.shortDate(dateMillis, bundle.zone())
                                     }
                                     FlatSectionCard(title = dayTitle) {
                                         val prayers = listOf(
@@ -1728,17 +1841,23 @@ private fun DataStatus(bundle: AppBundle) {
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(
-                    text = "Sumber Data Masjid Abu Dzar",
+                    text = if (bundle.localMode) {
+                        "Jadwal dihitung di perangkat"
+                    } else {
+                        "Sumber Data Masjid Abu Dzar"
+                    },
                     fontSize = 13.5.sp,
                     color = AppColors.Ink,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (bundle.fetchedAt == 0L) {
+                    text = if (bundle.localMode) {
+                        "${bundle.localLocation?.label.orEmpty()} · ${bundle.zoneLabel()}"
+                    } else if (bundle.fetchedAt == 0L) {
                         "Belum pernah sinkron"
                     } else {
-                        "Sinkron terakhir ${ApiParser.wallTime(bundle.fetchedAt)} WIB"
+                        "Sinkron terakhir ${ApiParser.wallTime(bundle.fetchedAt, bundle.zone())} ${bundle.zoneLabel()}"
                     },
                     fontSize = 12.5.sp,
                     color = AppColors.Muted,
@@ -2190,12 +2309,13 @@ private fun OfficersScreen(bundle: AppBundle) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QiblaScreen(bundle: AppBundle) {
+    val local = bundle.localLocation?.takeIf { bundle.localMode }
     val mosque = bundle.primary?.mosque
-    val lat = mosque?.latitude
-        ?.takeIf { it.isFinite() && it in -90.0..90.0 }
+    val lat = local?.latitude
+        ?: mosque?.latitude?.takeIf { it.isFinite() && it in -90.0..90.0 }
         ?: ReminderConfig.DEFAULT_LATITUDE
-    val lon = mosque?.longitude
-        ?.takeIf { it.isFinite() && it in -180.0..180.0 }
+    val lon = local?.longitude
+        ?: mosque?.longitude?.takeIf { it.isFinite() && it in -180.0..180.0 }
         ?: ReminderConfig.DEFAULT_LONGITUDE
     val bearing = QiblaCalculator.bearing(lat, lon)
     var sensorReady by remember { mutableStateOf(false) }
@@ -2250,7 +2370,7 @@ private fun QiblaScreen(bundle: AppBundle) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         EyebrowText(
-                            text = "ARAH KIBLAT DARI MASJID",
+                            text = if (bundle.localMode) "ARAH KIBLAT DARI LOKASI ANDA" else "ARAH KIBLAT DARI MASJID",
                             color = AppColors.GoldSoft.copy(alpha = 0.85f),
                         )
                         Spacer(Modifier.height(6.dp))
@@ -2293,20 +2413,27 @@ private fun QiblaScreen(bundle: AppBundle) {
             }
 
             item {
-                SectionCard(title = "Koordinat Masjid") {
+                SectionCard(title = if (bundle.localMode) "Lokasi Jadwal Lokal" else "Koordinat Masjid") {
                     InfoLine("Koordinat", String.format(Locale.ROOT, "%.4f, %.4f", lat, lon))
                     Spacer(Modifier.height(10.dp))
                     GoldRule()
                     Spacer(Modifier.height(10.dp))
                     InfoLine(
-                        "Alamat",
-                        mosque?.address?.takeIf { it.isNotBlank() }
-                            ?: "Rumpin, Kabupaten Bogor, Jawa Barat",
+                        "Lokasi",
+                        if (bundle.localMode) {
+                            bundle.localLocation?.label.orEmpty()
+                        } else {
+                            mosque?.address?.takeIf { it.isNotBlank() }
+                                ?: "Rumpin, Kabupaten Bogor, Jawa Barat"
+                        },
                     )
                     Spacer(Modifier.height(10.dp))
                     GoldRule()
                     Spacer(Modifier.height(10.dp))
-                    InfoLine("Zona Waktu", "Asia/Jakarta (Waktu Indonesia Barat)")
+                    InfoLine(
+                        "Zona Waktu",
+                        "${bundle.timeZone} (${bundle.zoneLabel()})",
+                    )
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -2415,6 +2542,11 @@ private fun InfoScreen(
     onCorrectionChange: (Int) -> Unit,
     onNotificationsChange: (Boolean) -> Unit,
     onRefresh: () -> Unit,
+    locating: Boolean,
+    locationMessage: String?,
+    onLocalModeChange: (Boolean) -> Unit,
+    onDetectLocation: () -> Unit,
+    onOpenCityPicker: () -> Unit,
     updateInfo: AppUpdateInfo?,
     updateChecking: Boolean,
     updateChecked: Boolean,
@@ -2522,6 +2654,18 @@ private fun InfoScreen(
             }
 
             item {
+                LocalPrayerCard(
+                    bundle = bundle,
+                    locating = locating,
+                    message = locationMessage,
+                    onModeChange = onLocalModeChange,
+                    onDetectLocation = onDetectLocation,
+                    onOpenCityPicker = onOpenCityPicker,
+                )
+                Spacer(Modifier.height(14.dp))
+            }
+
+            item {
                 SectionCard(title = "Pengaturan Aplikasi") {
                     // Koreksi Hijriah
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2612,7 +2756,7 @@ private fun InfoScreen(
                                 when {
                                     bundle.fetchedAt == 0L -> "Belum pernah sinkron"
                                     bundle.offline -> "Offline · data cache lokal"
-                                    else -> "Online · ${ApiParser.wallTime(bundle.fetchedAt)} WIB"
+                                    else -> "Online · ${ApiParser.wallTime(bundle.fetchedAt, bundle.zone())} ${bundle.zoneLabel()}"
                                 },
                                 fontSize = 12.5.sp,
                                 color = if (bundle.offline) AppColors.Alert else AppColors.Emerald700,
@@ -2841,4 +2985,172 @@ private fun InfoScreen(
             }
         }
     }
+}
+
+@Composable
+private fun LocalPrayerCard(
+    bundle: AppBundle,
+    locating: Boolean,
+    message: String?,
+    onModeChange: (Boolean) -> Unit,
+    onDetectLocation: () -> Unit,
+    onOpenCityPicker: () -> Unit,
+) {
+    SectionCard(title = "Jadwal Shalat Lokal") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBubble(Icons.Filled.Place)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Ikuti Lokasi Saya",
+                    fontSize = 14.5.sp,
+                    color = AppColors.Ink,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Jadwal & notifikasi ikut lokasi perangkat",
+                    fontSize = 12.5.sp,
+                    color = AppColors.Muted,
+                )
+            }
+            Switch(
+                checked = bundle.localMode,
+                onCheckedChange = onModeChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = AppColors.Emerald800,
+                    uncheckedThumbColor = AppColors.Muted,
+                    uncheckedTrackColor = AppColors.Beige,
+                ),
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GoldRule()
+        Spacer(Modifier.height(12.dp))
+
+        val location = bundle.localLocation
+        Text(
+            text = location?.label ?: "Belum ada lokasi lokal dipilih",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (location != null) AppColors.Ink else AppColors.Muted,
+        )
+        Text(
+            text = if (location != null) {
+                "${location.coordinatesLabel} · ${LocalPrayerTimes.zoneLabel(location.timeZone)}"
+            } else {
+                "Gunakan GPS atau pilih kota/kabupaten Indonesia."
+            },
+            fontSize = 12.5.sp,
+            color = AppColors.Muted,
+        )
+
+        if (!message.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(message, fontSize = 12.sp, color = AppColors.Emerald700)
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val detectPress = rememberPressSource()
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.Emerald800,
+                modifier = Modifier
+                    .pressScale(detectPress)
+                    .clickable(interactionSource = detectPress, indication = null) {
+                        onDetectLocation()
+                    },
+            ) {
+                Text(
+                    text = if (locating) "Mendeteksi…" else "Deteksi GPS",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+            val pickPress = rememberPressSource()
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.Emerald100,
+                border = BorderStroke(1.dp, AppColors.GoldLine),
+                modifier = Modifier
+                    .pressScale(pickPress)
+                    .clickable(interactionSource = pickPress, indication = null) {
+                        onOpenCityPicker()
+                    },
+            ) {
+                Text(
+                    text = "Pilih Kota",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = AppColors.Emerald800,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
+
+        if (bundle.localMode) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Data masjid (imam, kajian, donasi) tetap ditampilkan.",
+                fontSize = 11.5.sp,
+                color = AppColors.Muted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CityPickerDialog(
+    onDismiss: () -> Unit,
+    onSelect: (LocalPrayerLocation) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val cities = remember(query) {
+        val q = query.trim().lowercase(Locale.getDefault())
+        LocalPrayerTimes.indonesianCities().filter {
+            q.isBlank() || it.label.lowercase(Locale.getDefault()).contains(q)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pilih Kota/Kabupaten", fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Cari kota…") },
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(cities) { city ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(city) }
+                                .padding(vertical = 10.dp),
+                        ) {
+                            Text(city.label, fontWeight = FontWeight.SemiBold, color = AppColors.Ink)
+                            Text(
+                                "${city.coordinatesLabel} · ${LocalPrayerTimes.zoneLabel(city.timeZone)}",
+                                fontSize = 12.sp,
+                                color = AppColors.Muted,
+                            )
+                        }
+                        GoldRule()
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Tutup") }
+        },
+    )
 }

@@ -6,6 +6,7 @@ import android.icu.util.TimeZone as IcuTimeZone
 import androidx.core.app.NotificationManagerCompat
 import com.google.gson.Gson
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -254,6 +255,11 @@ data class TvData(
     val runningTexts: List<RunningText> = emptyList(),
     val display: DisplaySettings = DisplaySettings(),
     val khutbah: Khutbah? = null,
+    // Diisi oleh overlay jadwal lokal. Respons server tidak memuat field ini,
+    // sehingga data masjid tetap kompatibel dengan versi API lama.
+    val localMode: Boolean = false,
+    val locationLabel: String = "",
+    val timeZone: String = "",
 ) {
     /** Returns the effective daily duties list.
      * After all today's prayers are done (nextPrayer.tomorrow == true),
@@ -264,7 +270,11 @@ data class TvData(
 
 object ApiParser {
     private val gson = Gson()
-    private val zone: ZoneId = ZoneId.of("Asia/Jakarta")
+    val defaultZone: ZoneId = ZoneId.of("Asia/Jakarta")
+
+    fun zoneOf(raw: String?): ZoneId = runCatching {
+        if (raw.isNullOrBlank()) defaultZone else ZoneId.of(raw)
+    }.getOrDefault(defaultZone)
 
     fun parse(json: String): TvData = try {
         gson.fromJson(json, TvData::class.java) ?: TvData()
@@ -290,25 +300,24 @@ object ApiParser {
 
     fun serverTime(data: TvData): Long = instant(data.serverTime) ?: System.currentTimeMillis()
 
-    fun zoned(epochMillis: Long): ZonedDateTime =
+    fun zoned(epochMillis: Long, zone: ZoneId = defaultZone): ZonedDateTime =
         ZonedDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), zone)
 
-    fun wallTime(epochMillis: Long): String =
-        zoned(epochMillis).format(DateTimeFormatter.ofPattern("HH:mm", Locale("id")))
+    fun wallTime(epochMillis: Long, zone: ZoneId = defaultZone): String =
+        zoned(epochMillis, zone).format(DateTimeFormatter.ofPattern("HH:mm", Locale("id")))
 
-    fun gregorian(epochMillis: Long): String =
-        zoned(epochMillis).format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id")))
+    fun gregorian(epochMillis: Long, zone: ZoneId = defaultZone): String =
+        zoned(epochMillis, zone).format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id")))
 
-    fun shortDate(epochMillis: Long): String =
-        zoned(epochMillis).format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale("id")))
+    fun shortDate(epochMillis: Long, zone: ZoneId = defaultZone): String =
+        zoned(epochMillis, zone).format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale("id")))
 
-    fun ymd(epochMillis: Long): String =
-        zoned(epochMillis).format(DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale("id")))
+    fun ymd(epochMillis: Long, zone: ZoneId = defaultZone): String =
+        zoned(epochMillis, zone).format(DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale("id")))
 
-    fun atWallTime(ymd: String, hhmm: String): Long? = try {
+    fun atWallTime(ymd: String, hhmm: String, zone: ZoneId = defaultZone): Long? = try {
         val (h, m) = hhmm.split(":").map { it.toInt() }
-        zoned(Instant.parse("${ymd}T00:00:00Z").toEpochMilli())
-            .toLocalDate().atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+        LocalDate.parse(ymd).atTime(h, m).atZone(zone).toInstant().toEpochMilli()
     } catch (_: Exception) {
         null
     }
@@ -321,9 +330,13 @@ private val HIJRI_MONTHS = arrayOf(
 )
 
 object HijriUtil {
-    /** Umm al-Qura (Kemenag), zona Asia/Jakarta, dengan koreksi ±1 hari. */
-    fun format(epochMillis: Long, correction: Int = 0): String {
-        val cal = IslamicCalendar(IcuTimeZone.getTimeZone("Asia/Jakarta"), Locale("id", "ID"))
+    /** Umm al-Qura (Kemenag), mengikuti zona waktu lokasi jadwal. */
+    fun format(
+        epochMillis: Long,
+        correction: Int = 0,
+        zone: ZoneId = ApiParser.defaultZone,
+    ): String {
+        val cal = IslamicCalendar(IcuTimeZone.getTimeZone(zone.id), Locale("id", "ID"))
         cal.setCalculationType(IslamicCalendar.CalculationType.ISLAMIC_UMALQURA)
         cal.setTimeInMillis(epochMillis)
         if (correction != 0) cal.add(Calendar.DATE, correction)
@@ -367,6 +380,7 @@ data class CountdownState(
     val offline: Boolean,
     val mosqueName: String = "",
     val logoUrl: String? = null,
+    val localMode: Boolean = false,
 ) {
     val countdown: String
         get() {
@@ -422,9 +436,13 @@ object PrayerEngine {
             val i = ApiParser.instant(event.iqamahTarget) ?: continue
             if (a <= 0L || i <= a) continue
             val label = event.label.ifBlank { maskFor(event.key) }
-            val duty = data.imamToday.firstOrNull {
-                samePrayer(it.prayerName, label) ||
-                    samePrayer(it.prayerName, maskFor(event.key))
+            val duty = if (data.localMode) {
+                null
+            } else {
+                data.imamToday.firstOrNull {
+                    samePrayer(it.prayerName, label) ||
+                        samePrayer(it.prayerName, maskFor(event.key))
+                }
             }
             result += PrayerMoment(
                 key = event.key,
@@ -443,7 +461,11 @@ object PrayerEngine {
             val i = iq?.let { ApiParser.instant(it.iqamahTarget) }
             if (a != null && i != null && i > a) {
                 val label = data.nextPrayer.label.ifBlank { maskFor(data.nextPrayer.key) }
-                val duty = data.imamToday.firstOrNull { samePrayer(it.prayerName, label) }
+                val duty = if (data.localMode) {
+                    null
+                } else {
+                    data.imamToday.firstOrNull { samePrayer(it.prayerName, label) }
+                }
                 result += PrayerMoment(
                     key = data.nextPrayer.key,
                     label = label,
@@ -466,6 +488,7 @@ object PrayerEngine {
     fun weeklyMoments(data: TvData): List<PrayerMoment> {
         if (data.prayerTimesWeek.isEmpty()) return moments(data)
 
+        val zone = ApiParser.zoneOf(data.timeZone)
         data class IqamahRule(val fixedTime: String?, val delayMinutes: Int)
         val rules = data.iqamahEvents.associate { event ->
             val a = ApiParser.instant(event.adhanTarget)
@@ -497,12 +520,14 @@ object PrayerEngine {
             )
             for ((key, adhanTime) in times) {
                 if (adhanTime.isBlank()) continue
-                val adhanTarget = ApiParser.atWallTime(day.date, adhanTime) ?: continue
+                val adhanTarget = ApiParser.atWallTime(day.date, adhanTime, zone) ?: continue
                 val rule = rules[key] ?: IqamahRule(null, 20)
                 // Waktu tetap bisa lebih awal dari adzan pada hari lain karena
                 // adzan bergeser. Pada hari seperti itu pakai jeda menit agar
                 // jadwal tidak hilang—bukan membuang shalat tersebut.
-                val fixedTarget = rule.fixedTime?.let { ApiParser.atWallTime(day.date, it) }
+                val fixedTarget = rule.fixedTime?.let {
+                    ApiParser.atWallTime(day.date, it, zone)
+                }
                 val iqamahTarget = if (fixedTarget != null && fixedTarget > adhanTarget) {
                     fixedTarget
                 } else {
@@ -511,15 +536,19 @@ object PrayerEngine {
                 if (iqamahTarget <= adhanTarget) continue
 
                 val label = maskFor(key)
-                val duty = data.imamWeek.firstOrNull { s ->
-                    s.date == day.date &&
-                        (samePrayer(s.prayerName, label) || keyFor(s.prayerName) == key)
+                val duty = if (data.localMode) {
+                    null
+                } else {
+                    data.imamWeek.firstOrNull { s ->
+                        s.date == day.date &&
+                            (samePrayer(s.prayerName, label) || keyFor(s.prayerName) == key)
+                    }
                 }
                 week += PrayerMoment(
                     key = key,
                     label = label,
                     adhanTime = adhanTime,
-                    iqamahTime = ApiParser.wallTime(iqamahTarget),
+                    iqamahTime = ApiParser.wallTime(iqamahTarget, zone),
                     adhanTarget = adhanTarget,
                     iqamahTarget = iqamahTarget,
                     imamName = duty?.imamName?.takeIf { it.isNotBlank() } ?: "-",
@@ -528,7 +557,7 @@ object PrayerEngine {
             }
         }
         return (week + moments(data))
-            .distinctBy { "${it.key}|${it.adhanTime}|${ApiParser.ymd(it.adhanTarget)}" }
+            .distinctBy { "${it.key}|${it.adhanTime}|${ApiParser.ymd(it.adhanTarget, zone)}" }
             .sortedBy { it.adhanTarget }
     }
 
@@ -554,10 +583,15 @@ object PrayerEngine {
         val urgentLimit = if (beforeAdhan) 30 * 60L else 5 * 60L
 
         val remaining = ((target - now) / 1000L).coerceAtLeast(0L)
-        val locationFull = listOfNotNull(primary.mosque.name, primary.mosque.address)
+        val zone = ApiParser.zoneOf(primary.timeZone)
+        val localLabel = primary.locationLabel
+            .takeIf { primary.localMode && it.isNotBlank() }
+        val locationFull = localLabel ?: listOfNotNull(primary.mosque.name, primary.mosque.address)
             .joinToString(", ")
             .ifBlank { ReminderConfig.DEFAULT_LOCATION }
-        val locationShort = if (primary.mosque.name.contains("Abu Dzar", ignoreCase = true)) {
+        val locationShort = localLabel ?: if (
+            primary.mosque.name.contains("Abu Dzar", ignoreCase = true)
+        ) {
             "Masjid Abu Dzar"
         } else {
             primary.mosque.name
@@ -575,14 +609,15 @@ object PrayerEngine {
             isUrgent = remaining <= urgentLimit,
             imamName = current.imamName,
             muadzinName = current.muadzinName,
-            hijri = HijriUtil.format(now, correction),
-            gregorian = ApiParser.gregorian(now),
+            hijri = HijriUtil.format(now, correction, zone),
+            gregorian = ApiParser.gregorian(now, zone),
             location = locationFull,
             shortLocation = locationShort,
             isFriday = primary.isFriday,
             offline = offline,
             mosqueName = primary.mosque.name,
             logoUrl = primary.mosque.logoUrl,
+            localMode = primary.localMode,
         )
     }
 }

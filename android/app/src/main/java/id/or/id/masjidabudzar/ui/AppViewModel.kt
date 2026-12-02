@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.or.id.masjidabudzar.AppBundle
+import id.or.id.masjidabudzar.LocalPrayerLocation
 import id.or.id.masjidabudzar.PrayerEngine
 import id.or.id.masjidabudzar.PrayerRepository
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,20 @@ class AppViewModel(private val repository: PrayerRepository) : ViewModel() {
 
     fun setNotificationsEnabled(value: Boolean) = viewModelScope.launch {
         repository.settings.setNotificationsEnabled(value)
+    }
+
+    fun setLocalLocation(location: LocalPrayerLocation) = viewModelScope.launch {
+        repository.settings.saveLocalLocation(location)
+        repository.rescheduleReminders()
+    }
+
+    fun setLocalMode(enabled: Boolean) = viewModelScope.launch {
+        if (enabled) {
+            val prefs = repository.settings.prefsAfterMigration()
+            if (LocalPrayerLocation.fromPrefs(prefs) == null) return@launch
+        }
+        repository.settings.setLocalMode(enabled)
+        repository.rescheduleReminders()
     }
 
     class Factory(private val repository: PrayerRepository) : ViewModelProvider.Factory {

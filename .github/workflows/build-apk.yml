@@ -110,7 +110,7 @@ jobs:
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
-            "notes": "Pembaruan kini diunduh lewat browser agar tidak diblokir Play Protect. Jadwal Imam Tarawih sebulan tetap tersedia di tab Petugas."
+            "notes": "Jadwal shalat kini bisa mengikuti lokasi Anda (GPS atau pilih kota) untuk adzan/iqamah di mana saja. Data masjid tetap tampil."
           }
           EOF
           cat latest.json

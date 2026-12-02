@@ -122,13 +122,14 @@ object PrayerReminderScheduler {
             .map { it.trigger }
             .toSet()
         val prefs = repository.settings.prefsAfterMigration()
-        val snapshots = listOfNotNull(
+        val baseSnapshots = listOfNotNull(
             prefs.todayJson.takeIf { it.isNotBlank() }?.let { ApiParser.parse(it) },
             prefs.tomorrowJson.takeIf { it.isNotBlank() }?.let { ApiParser.parse(it) },
         )
+        val snapshots = LocalPrayerTimes.overlayForPrefs(baseSnapshots, prefs)
         val moments = snapshots
             .flatMap { PrayerEngine.weeklyMoments(it) }
-            .distinctBy { "${it.key}|${it.adhanTime}|${ApiParser.ymd(it.adhanTarget)}" }
+            .distinctBy { "${it.key}|${it.adhanTarget}" }
             .sortedBy { it.adhanTarget }
 
         // clockOffset = waktu server - waktu perangkat saat data diambil.
@@ -248,10 +249,11 @@ object PrayerReminderScheduler {
         }
         if (due.isEmpty()) return
 
-        val snapshots = listOfNotNull(
+        val baseSnapshots = listOfNotNull(
             prefs.todayJson.takeIf { it.isNotBlank() }?.let { ApiParser.parse(it) },
             prefs.tomorrowJson.takeIf { it.isNotBlank() }?.let { ApiParser.parse(it) },
         )
+        val snapshots = LocalPrayerTimes.overlayForPrefs(baseSnapshots, prefs)
         val moments = snapshots.flatMap { PrayerEngine.weeklyMoments(it) }
         val offset = prefs.clockOffset
 
