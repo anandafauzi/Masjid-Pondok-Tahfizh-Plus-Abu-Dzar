@@ -3224,6 +3224,8 @@ private fun CityPickerDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(22.dp),
         title = { Text("Pilih Kota/Kabupaten", fontWeight = FontWeight.Bold) },
         text = {
             Column {
@@ -3243,11 +3245,18 @@ private fun CityPickerDialog(
                                 .clickable { onSelect(city) }
                                 .padding(vertical = 10.dp),
                         ) {
-                            Text(city.label, fontWeight = FontWeight.SemiBold, color = AppColors.Ink)
+                            // Warna mengikuti tema dialog. Jangan pakai AppColors.Ink
+                            // karena dialog Material3 memakai surface gelap saat mode
+                            // malam, sehingga nama kota jadi tidak terlihat.
+                            Text(
+                                city.label,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
                             Text(
                                 "${city.coordinatesLabel} · ${LocalPrayerTimes.zoneLabel(city.timeZone)}",
                                 fontSize = 12.sp,
-                                color = AppColors.Muted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         GoldRule()

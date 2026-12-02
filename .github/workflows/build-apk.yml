@@ -110,7 +110,7 @@ jobs:
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
-            "notes": "Pembaruan APK kini diunduh langsung di dalam aplikasi tanpa membuka browser, lalu dipasang dari notifikasi unduhan."
+            "notes": "Nama kota di dialog pilih kota kini terbaca di mode gelap. Pembaruan APK juga diunduh langsung di dalam aplikasi tanpa browser."
           }
           EOF
           cat latest.json
