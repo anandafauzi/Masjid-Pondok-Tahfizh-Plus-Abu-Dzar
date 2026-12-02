@@ -161,16 +161,18 @@ kemampuan native:
   sehingga notifikasi tetap punya data petugas setelah shalat terakhir.
   **Perubahan endpoint ini ikut terdeploy bersama aplikasi web.**
 - **Pembaruan dalam aplikasi**: aplikasi mengecek
-  `/api/public/app-update`, lalu membuka tautan unduhan APK GitHub Release di
-  browser. Aplikasi **tidak** mengunduh atau memasang APK sendiri karena Play
-  Protect memblokir aplikasi non-Play yang melakukan pemasangan APK (peringatan
-  "aplikasi berbahaya"). Browser yang mengunduh, lalu pengguna membuka file APK
-  untuk memasang pembaruan.
+  `/api/public/app-update`, lalu mengunduh APK GitHub Release lewat
+  `DownloadManager` sistem tanpa membuka browser. Notifikasi progres dan
+  "unduhan selesai" diposting oleh aplikasi Downloads Android, sehingga
+  pengguna tinggal mengetuk notifikasi tersebut untuk membuka installer.
+  Aplikasi **tidak** meminta `REQUEST_INSTALL_PACKAGES` dan tidak memasang APK
+  sendiri, supaya Play Protect tidak menandainya sebagai pemasang APK
+  (peringatan "aplikasi berbahaya").
 
 ### Merilis versi Android baru
 
 1. Naikkan `versionCode` dan `versionName` di
-   `android/app/build.gradle.kts` (mis. `39` → `40`, `2.7.11` → `2.7.12`).
+   `android/app/build.gradle.kts` (mis. `40` → `41`, `2.7.12` → `2.7.13`).
 2. Sesuaikan teks `notes` pada step **Prepare update manifest** di
    `.github/workflows/build-apk.yml` agar pengguna tahu isi pembaruan.
 3. Commit perubahan, lalu push tag:
@@ -182,7 +184,7 @@ kemampuan native:
 4. Workflow **Build Android APK** akan membangun APK signed, membuat GitHub
    Release, dan mengunggah `app-release.apk` + `latest.json`.
 5. Aplikasi versi lama akan menampilkan pembaruan pada pengecekan berikutnya,
-   lalu membuka unduhan APK di browser.
+   lalu mengunduh APK di dalam aplikasi; pasang dari notifikasi unduhan.
 
 Build APK debug/lokal (butuh JDK 17 dan Android SDK):
 

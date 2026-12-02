@@ -110,7 +110,7 @@ jobs:
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
-            "notes": "Jadwal shalat kini bisa mengikuti lokasi Anda (GPS atau pilih kota) untuk adzan/iqamah di mana saja. Data masjid tetap tampil."
+            "notes": "Pembaruan APK kini diunduh langsung di dalam aplikasi tanpa membuka browser, lalu dipasang dari notifikasi unduhan."
           }
           EOF
           cat latest.json

@@ -72,9 +72,10 @@
         </receiver>
 
         <!--
-            FileProvider khusus unduhan APK sudah dihapus. Pembaruan kini
-            dibuka di browser agar Play Protect tidak memblokir aplikasi
-            sebagai pemasang APK di luar Play Store.
+            Tidak ada FileProvider maupun REQUEST_INSTALL_PACKAGES. Pembaruan
+            diunduh lewat DownloadManager sistem dan dipasang dari notifikasi
+            aplikasi Downloads, sehingga Play Protect tidak menganggap aplikasi
+            ini sebagai pemasang APK di luar Play Store.
         -->
     </application>
 

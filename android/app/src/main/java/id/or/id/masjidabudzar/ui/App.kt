@@ -118,6 +118,8 @@ import id.or.id.masjidabudzar.PrayerDay
 import id.or.id.masjidabudzar.PrayerEngine
 import id.or.id.masjidabudzar.ReminderConfig
 import id.or.id.masjidabudzar.TvData
+import id.or.id.masjidabudzar.UpdateDownloadStatus
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.util.Locale
@@ -163,6 +165,10 @@ fun MasjidApp(
     var updateChecking by remember { mutableStateOf(false) }
     var updateChecked by remember { mutableStateOf(false) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
+    var updateMessageIsError by remember { mutableStateOf(false) }
+    var updateDownloadId by remember { mutableStateOf<Long?>(null) }
+    var updateProgress by remember { mutableStateOf<Int?>(null) }
+    var updateReady by remember { mutableStateOf(false) }
 
     var locating by remember { mutableStateOf(false) }
     var locationMessage by remember { mutableStateOf<String?>(null) }
@@ -221,24 +227,97 @@ fun MasjidApp(
         if (updateChecking) return
         updateChecking = true
         updateMessage = null
+        updateMessageIsError = false
         scope.launch {
-            updateInfo = AppUpdater.check()
+            val found = AppUpdater.check()
+            updateInfo = found
             updateChecking = false
             updateChecked = true
+            if (found != null) {
+                val existing = AppUpdater.findDownload(context, found)
+                if (existing != null) {
+                    val state = AppUpdater.downloadState(context, existing)
+                    when (state.status) {
+                        UpdateDownloadStatus.SUCCESS -> {
+                            updateDownloadId = existing
+                            updateReady = true
+                            updateProgress = 100
+                            updateMessage = "APK sudah diunduh. " +
+                                "Ketuk notifikasi unduhan untuk memasang."
+                        }
+                        UpdateDownloadStatus.RUNNING, UpdateDownloadStatus.PAUSED -> {
+                            updateDownloadId = existing
+                            updateProgress = state.progress
+                            updateMessage = "Melanjutkan unduhan pembaruan… (lihat notifikasi)"
+                        }
+                        UpdateDownloadStatus.FAILED -> Unit
+                    }
+                }
+            }
         }
     }
 
-    // Unduhan dan pemasangan dilakukan browser, bukan aplikasi ini. Play
-    // Protect memblokir aplikasi non-Play yang memasang APK sendiri.
-    fun openUpdateDownload() {
+    // APK diunduh lewat DownloadManager sistem. Notifikasi unduhan diposting
+    // oleh aplikasi Downloads Android, jadi aplikasi ini tidak perlu izin
+    // REQUEST_INSTALL_PACKAGES dan tidak dianggap Play Protect sebagai pemasang.
+    fun startUpdateDownload() {
         val info = updateInfo ?: return
-        if (!AppUpdater.openDownload(context, info)) {
-            updateMessage = "Browser tidak bisa dibuka. Unduh APK dari halaman rilis GitHub masjid."
+        if (updateReady) {
+            if (!AppUpdater.openDownloads(context)) {
+                updateMessage = "Buka notifikasi unduhan untuk memasang APK."
+            }
+            return
+        }
+        if (updateDownloadId != null) return
+        updateMessage = "Menyiapkan unduhan…"
+        updateMessageIsError = false
+        scope.launch {
+            val id = AppUpdater.enqueueDownload(context, info)
+            if (id == null) {
+                updateMessage = "Unduhan tidak bisa dimulai. Periksa koneksi lalu coba lagi."
+                updateMessageIsError = true
+            } else {
+                updateDownloadId = id
+                updateProgress = 0
+                updateMessage = "Mengunduh pembaruan… progres juga tampil di notifikasi."
+            }
         }
     }
 
     LaunchedEffect(Unit) {
         checkForUpdate()
+    }
+
+    LaunchedEffect(updateDownloadId) {
+        val id = updateDownloadId ?: return@LaunchedEffect
+        if (updateReady) return@LaunchedEffect
+        while (true) {
+            val state = AppUpdater.downloadState(context, id)
+            when (state.status) {
+                UpdateDownloadStatus.RUNNING, UpdateDownloadStatus.PAUSED -> {
+                    updateProgress = state.progress
+                    updateMessage = state.progress?.let {
+                        "Mengunduh pembaruan… $it% (lihat notifikasi)"
+                    } ?: "Mengunduh pembaruan… (lihat notifikasi)"
+                    delay(700)
+                }
+                UpdateDownloadStatus.SUCCESS -> {
+                    updateProgress = 100
+                    updateReady = true
+                    updateMessage =
+                        "Unduhan selesai. Ketuk notifikasi unduhan untuk memasang APK."
+                    updateMessageIsError = false
+                    break
+                }
+                UpdateDownloadStatus.FAILED -> {
+                    updateDownloadId = null
+                    updateProgress = null
+                    updateMessage = "Unduhan gagal. Periksa koneksi lalu coba lagi."
+                    updateMessageIsError = true
+                    break
+                }
+            }
+        }
     }
 
     // Animasi pergerakan slide mulus tanpa guncangan kasar (damping ratio 1.0 = no bouncy)
@@ -317,7 +396,10 @@ fun MasjidApp(
                             onRefresh = { viewModel.refresh() },
                             updateInfo = updateInfo,
                             updateMessage = updateMessage,
-                            onUpdate = { openUpdateDownload() },
+                            updateMessageIsError = updateMessageIsError,
+                            updateProgress = updateProgress,
+                            updateReady = updateReady,
+                            onUpdate = { startUpdateDownload() },
                         )
                         "schedule" -> ScheduleScreen(
                             bundle = bundle,
@@ -356,8 +438,11 @@ fun MasjidApp(
                             updateChecking = updateChecking,
                             updateChecked = updateChecked,
                             updateMessage = updateMessage,
+                            updateMessageIsError = updateMessageIsError,
+                            updateProgress = updateProgress,
+                            updateReady = updateReady,
                             onCheckUpdate = { checkForUpdate() },
-                            onUpdate = { openUpdateDownload() },
+                            onUpdate = { startUpdateDownload() },
                         )
                     }
                 }
@@ -763,6 +848,9 @@ private fun HomeScreen(
     onRefresh: () -> Unit,
     updateInfo: AppUpdateInfo?,
     updateMessage: String?,
+    updateMessageIsError: Boolean,
+    updateProgress: Int?,
+    updateReady: Boolean,
     onUpdate: () -> Unit,
 ) {
     val state by stateHolder
@@ -805,6 +893,9 @@ private fun HomeScreen(
                     UpdateAvailableCard(
                         info = info,
                         message = updateMessage,
+                        messageIsError = updateMessageIsError,
+                        progress = updateProgress,
+                        ready = updateReady,
                         onUpdate = onUpdate,
                     )
                     Spacer(Modifier.height(14.dp))
@@ -1037,6 +1128,9 @@ private fun HomeScreen(
 private fun UpdateAvailableCard(
     info: AppUpdateInfo,
     message: String?,
+    messageIsError: Boolean,
+    progress: Int?,
+    ready: Boolean,
     onUpdate: () -> Unit,
 ) {
     val press = rememberPressSource()
@@ -1078,7 +1172,7 @@ private fun UpdateAvailableCard(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "APK diunduh lewat browser, lalu dipasang dari notifikasi unduhan.",
+                    "APK diunduh di dalam aplikasi, lalu dipasang dari notifikasi unduhan.",
                     fontSize = 11.5.sp,
                     color = AppColors.Muted,
                 )
@@ -1087,7 +1181,7 @@ private fun UpdateAvailableCard(
                     Text(
                         message,
                         fontSize = 11.5.sp,
-                        color = AppColors.Alert,
+                        color = if (messageIsError) AppColors.Alert else AppColors.Emerald700,
                     )
                 }
             }
@@ -1103,7 +1197,11 @@ private fun UpdateAvailableCard(
                     ) { onUpdate() },
             ) {
                 Text(
-                    text = "Unduh",
+                    text = when {
+                        ready -> "Buka"
+                        progress != null -> "…"
+                        else -> "Unduh"
+                    },
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
@@ -2551,6 +2649,9 @@ private fun InfoScreen(
     updateChecking: Boolean,
     updateChecked: Boolean,
     updateMessage: String?,
+    updateMessageIsError: Boolean,
+    updateProgress: Int?,
+    updateReady: Boolean,
     onCheckUpdate: () -> Unit,
     onUpdate: () -> Unit,
 ) {
@@ -2897,7 +2998,7 @@ private fun InfoScreen(
                             Text(
                                 when {
                                     updateChecking -> "Memeriksa pembaruan…"
-                                    updateInfo != null -> "Tersedia versi ${updateInfo.versionName} · unduh lewat browser"
+                                    updateInfo != null -> "Tersedia versi ${updateInfo.versionName} · unduh dalam aplikasi"
                                     !updateChecked -> "Ketuk Cek untuk memeriksa versi terbaru"
                                     else -> "Aplikasi sudah versi terbaru"
                                 },
@@ -2907,8 +3008,8 @@ private fun InfoScreen(
                             if (updateInfo != null) {
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    "Play Protect memblokir aplikasi yang memasang APK sendiri, " +
-                                        "jadi unduhan dibuka di browser. Setelah selesai, buka file APK.",
+                                    "APK diunduh lewat DownloadManager Android tanpa membuka browser. " +
+                                        "Setelah selesai, ketuk notifikasi unduhan untuk memasang.",
                                     fontSize = 11.5.sp,
                                     color = AppColors.Muted,
                                 )
@@ -2918,7 +3019,11 @@ private fun InfoScreen(
                                 Text(
                                     updateMessage,
                                     fontSize = 11.5.sp,
-                                    color = AppColors.Alert,
+                                    color = if (updateMessageIsError) {
+                                        AppColors.Alert
+                                    } else {
+                                        AppColors.Emerald700
+                                    },
                                 )
                             }
                         }
@@ -2940,6 +3045,8 @@ private fun InfoScreen(
                         ) {
                             Text(
                                 text = when {
+                                    updateInfo != null && updateReady -> "Buka"
+                                    updateInfo != null && updateProgress != null -> "…"
                                     updateInfo != null -> "Unduh"
                                     updateChecking -> "Memeriksa…"
                                     else -> "Cek"
