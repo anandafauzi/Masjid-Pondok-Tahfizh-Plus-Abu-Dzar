@@ -1922,7 +1922,6 @@ private fun SlidingSegmentedControl(
 }
 
 @Composable
-@Composable
 private fun ImsakScheduleRow(imsak: String) {
     Column(Modifier.fillMaxWidth()) {
         Row(
