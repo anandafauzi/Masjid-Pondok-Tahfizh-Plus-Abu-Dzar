@@ -94,6 +94,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -927,13 +931,16 @@ private fun HomeScreen(
                     Spacer(Modifier.height(14.dp))
                 }
             }
-            // Server hanya mengisi tarawihToday pada malam Tarawih, termasuk
-            // malam sebelum 1 Ramadhan, sehingga tidak perlu cek bulan lagi.
+            // Server mengisi isRamadhan/tarawihToday pada bulan Ramadhan, termasuk
+            // malam sebelum 1 Ramadhan. Tampilkan kartu Ramadhan saat data tersedia.
             val tarawihToday = primary?.tarawihToday
-            if (tarawihToday != null) {
+            val isRamadhanMode = primary?.isRamadhan == true || tarawihToday != null
+            val imsakTime = primary?.prayerTimes?.imsak?.takeIf { it.isNotBlank() }
+            val maghribTime = primary?.prayerTimes?.maghrib?.takeIf { it.isNotBlank() }
+            if (isRamadhanMode) {
                 item {
                     SectionCard(
-                        title = "Imam Tarawih Malam Ini",
+                        title = "Mode Ramadhan",
                         titleTextSize = 12,
                         titleColor = AppColors.Emerald800,
                     ) {
@@ -947,34 +954,65 @@ private fun HomeScreen(
                                 Box(
                                     Modifier
                                         .width(4.dp)
-                                        .height(58.dp)
+                                        .heightIn(min = 58.dp)
                                         .background(AppColors.GoldGradient),
                                 )
                                 Column(Modifier.padding(14.dp).fillMaxWidth()) {
                                     StatusPill(
-                                        text = "Ramadhan · Malam Ini",
+                                        text = "Ramadhan · ${ApiParser.gregorian(now, bundle.zone()).substringBefore(",")}",
                                         color = AppColors.GoldDeep,
                                         background = Color.White.copy(alpha = 0.58f),
                                     )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        text = tarawihImamLabel(
-                                            tarawihToday.imamName,
-                                            tarawihToday.imamName2,
-                                        ),
-                                        fontSize = 18.sp,
-                                        fontFamily = FontFamily.Serif,
-                                        color = AppColors.Ink,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    if (!tarawihToday.notes.isNullOrBlank()) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        if (imsakTime != null) {
+                                            RamadhanTimeChip(
+                                                label = "Imsak",
+                                                time = imsakTime,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        if (maghribTime != null) {
+                                            RamadhanTimeChip(
+                                                label = "Berbuka",
+                                                time = maghribTime,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                    }
+                                    if (tarawihToday != null) {
+                                        Spacer(Modifier.height(12.dp))
+                                        GoldRule()
+                                        Spacer(Modifier.height(10.dp))
+                                        Text(
+                                            text = "Imam Tarawih Malam Ini",
+                                            fontSize = 11.5.sp,
+                                            color = AppColors.Muted,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
                                         Spacer(Modifier.height(4.dp))
                                         Text(
-                                            text = tarawihToday.notes,
-                                            fontSize = 13.sp,
-                                            color = AppColors.Muted,
-                                            fontWeight = FontWeight.Medium,
+                                            text = tarawihImamLabel(
+                                                tarawihToday.imamName,
+                                                tarawihToday.imamName2,
+                                            ),
+                                            fontSize = 17.sp,
+                                            fontFamily = FontFamily.Serif,
+                                            color = AppColors.Ink,
+                                            fontWeight = FontWeight.Bold,
                                         )
+                                        if (!tarawihToday.notes.isNullOrBlank()) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                text = tarawihToday.notes,
+                                                fontSize = 13.sp,
+                                                color = AppColors.Muted,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1418,6 +1456,33 @@ private fun RowScope.HeroPill(label: String, value: String) {
 }
 
 @Composable
+private fun RamadhanTimeChip(label: String, time: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White.copy(alpha = 0.52f),
+        border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.28f)),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                color = AppColors.Muted,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = time,
+                fontSize = 20.sp,
+                fontFamily = FontFamily.Serif,
+                color = AppColors.Ink,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+@Composable
 private fun RowScope.DutyCard(label: String, name: String, gold: Boolean = false) {
     val press = rememberPressSource()
     Surface(
@@ -1616,9 +1681,18 @@ private fun ScheduleScreen(
                     when (currentTab) {
                         0 -> {
                             val events = data?.iqamahEvents.orEmpty().sortedBy { it.adhanTime }
-                            if (events.isEmpty()) {
+                            val imsak = data?.prayerTimes?.imsak?.takeIf { it.isNotBlank() }
+                            val showRamadhanImsak =
+                                imsak != null && (data?.isRamadhan == true || data?.tarawihToday != null)
+                            if (events.isEmpty() && !showRamadhanImsak) {
                                 item { EmptyState("Jadwal hari ini belum tersedia.") }
                             } else {
+                                if (showRamadhanImsak) {
+                                    item {
+                                        ImsakScheduleRow(imsak = imsak!!)
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                }
                                 items(events.size) { index ->
                                     val event = events[index]
                                     ScheduleRow(
@@ -1672,6 +1746,15 @@ private fun ScheduleScreen(
                                         ApiParser.shortDate(dateMillis, bundle.zone())
                                     }
                                     FlatSectionCard(title = dayTitle) {
+                                        if (day.imsak.isNotBlank() && (data?.isRamadhan == true || data?.tarawihToday != null || data?.tarawihMonth.orEmpty().isNotEmpty())) {
+                                            Text(
+                                                text = "Imsak ${day.imsak}",
+                                                fontSize = 12.sp,
+                                                color = AppColors.GoldDeep,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                        }
                                         val prayers = listOf(
                                             "Shubuh" to day.fajr,
                                             "Dzuhur" to day.dhuhr,
@@ -1835,6 +1918,57 @@ private fun SlidingSegmentedControl(
                 }
             }
         }
+    }
+}
+
+@Composable
+@Composable
+private fun ImsakScheduleRow(imsak: String) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    Brush.linearGradient(listOf(AppColors.GoldSoft.copy(alpha = 0.45f), Color(0xFFFFF8EE))),
+                    shape = RoundedCornerShape(16.dp),
+                )
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = 34.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(AppColors.GoldGradient),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Imsak",
+                    fontSize = 15.5.sp,
+                    color = AppColors.Ink,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Batas sahur Ramadhan",
+                    fontSize = 11.sp,
+                    color = AppColors.GoldDeep,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                text = imsak,
+                fontSize = 15.5.sp,
+                color = AppColors.Ink,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        SoftGoldDivider()
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -2564,10 +2698,18 @@ private fun InfoLine(label: String, value: String) {
 
 @Composable
 private fun DonationCard(donation: DonationInfo) {
+    val context = LocalContext.current
     val accounts = donation.accounts.filter {
         it.bankName.isNotBlank() && it.accountNumber.isNotBlank()
     }
     val hasQr = !donation.qrImageUrl.isNullOrBlank()
+    var showQrDialog by remember { mutableStateOf(false) }
+
+    fun copyText(label: String, value: String) {
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
+        Toast.makeText(context, "$label tersalin", Toast.LENGTH_SHORT).show()
+    }
 
     if (accounts.isNotEmpty() || hasQr) {
         SectionCard(title = donation.title.ifBlank { "Info Donasi" }) {
@@ -2600,37 +2742,136 @@ private fun DonationCard(donation: DonationInfo) {
                         color = AppColors.Muted,
                     )
                 }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallActionButton(text = "Salin Rekening") {
+                        copyText("Nomor rekening", account.accountNumber)
+                    }
+                    if (account.accountName.isNotBlank()) {
+                        SmallActionButton(text = "Salin Info") {
+                            copyText(
+                                "Info donasi",
+                                "${account.bankName} ${account.accountNumber} a.n. ${account.accountName}",
+                            )
+                        }
+                    }
+                }
             }
 
             if (hasQr) {
                 Spacer(Modifier.height(14.dp))
-                Box(
-                    Modifier
+                Surface(
+                    modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White)
-                        .border(BorderStroke(1.dp, AppColors.GoldLine))
-                        .padding(14.dp),
-                    contentAlignment = Alignment.Center,
+                        .clickable { showQrDialog = true },
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, AppColors.GoldLine),
                 ) {
-                    MosqueLogo(
-                        logoUrl = donation.qrImageUrl,
-                        modifier = Modifier.size(200.dp),
-                        fallbackTint = AppColors.Emerald800,
-                        contentDescription = "QR donasi masjid",
-                        showFallback = false,
-                    )
+                    Column(
+                        Modifier.padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        MosqueLogo(
+                            logoUrl = donation.qrImageUrl,
+                            modifier = Modifier.size(200.dp),
+                            fallbackTint = AppColors.Emerald800,
+                            contentDescription = "QR donasi masjid",
+                            showFallback = false,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Ketuk QR untuk memperbesar",
+                            fontSize = 11.5.sp,
+                            color = AppColors.Muted,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Pindai QR untuk donasi",
-                    fontSize = 11.5.sp,
-                    color = AppColors.Muted,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
+            }
+
+            if (accounts.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                SmallActionButton(text = "Bagikan Info Donasi") {
+                    val shareText = buildString {
+                        appendLine(donation.title.ifBlank { "Donasi Masjid" })
+                        donation.notes?.takeIf { it.isNotBlank() }?.let {
+                            appendLine(it)
+                        }
+                        accounts.forEach { account ->
+                            appendLine("${account.bankName}: ${account.accountNumber} a.n. ${account.accountName}".trim())
+                        }
+                    }.trim()
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, shareText)
+                    }
+                    context.startActivity(Intent.createChooser(intent, "Bagikan info donasi"))
+                }
             }
         }
+    }
+
+    if (showQrDialog && hasQr) {
+        Dialog(onDismissRequest = { showQrDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, AppColors.GoldLine),
+            ) {
+                Column(
+                    Modifier.padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = donation.title.ifBlank { "QR Donasi" },
+                        fontSize = 16.sp,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.Ink,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    MosqueLogo(
+                        logoUrl = donation.qrImageUrl,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                        fallbackTint = AppColors.Emerald800,
+                        contentDescription = "QR donasi masjid diperbesar",
+                        showFallback = false,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    SmallActionButton(text = "Tutup", filled = true) {
+                        showQrDialog = false
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallActionButton(
+    text: String,
+    filled: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (filled) AppColors.Emerald800 else Color.White.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, if (filled) AppColors.Emerald800 else AppColors.GoldLine),
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (filled) Color(0xFFFCF6EA) else AppColors.Emerald800,
+        )
     }
 }
 
