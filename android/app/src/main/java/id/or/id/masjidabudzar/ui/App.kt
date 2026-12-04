@@ -2190,7 +2190,7 @@ private fun OfficersScreen(bundle: AppBundle) {
     // Daftar sebulan hanya muncul saat server mengirim rentang malam Tarawih
     // (Ramadhan berjalan atau terdekat).
     val hasTarawihMonth = data?.tarawihMonth.orEmpty().isNotEmpty()
-    val shownPeriod = if (hasTarawihMonth) period else 0
+    val shownPeriod = period.coerceIn(0, if (hasTarawihMonth) 2 else 1)
 
     val prayerOrder = mapOf(
         "subuh" to 0,

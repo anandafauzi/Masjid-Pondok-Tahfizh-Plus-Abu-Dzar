@@ -108,7 +108,7 @@ jobs:
             "versionName": "${VERSION_NAME}",
             "apkUrl": "${APK_URL}",
             "sha256": "${APK_SHA256}",
-            "notes": "Pembaruan Masjid Abu Dzar v${VERSION_NAME}: mode Ramadhan lebih informatif dengan Imsak/Tarawih, serta halaman donasi lebih interaktif dengan salin rekening, perbesar QR, dan bagikan info."
+            "notes": "Pembaruan Masjid Abu Dzar v${VERSION_NAME}: perbaikan tab Pekanan di halaman Petugas yang tidak bisa diklik."
           }
           EOF
           cat latest.json

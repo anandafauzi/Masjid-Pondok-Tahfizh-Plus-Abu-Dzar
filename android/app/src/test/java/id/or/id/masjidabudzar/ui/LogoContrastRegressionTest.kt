@@ -37,7 +37,7 @@ class LogoContrastRegressionTest {
         val src = source("id/or/id/masjidabudzar/ui/App.kt")
         val calls = Regex("""MosqueLogo\([\s\S]*?\n\s*\)""").findAll(src).map { it.value }.toList()
 
-        assertEquals("Jumlah pemakaian MosqueLogo berubah", 3, calls.size)
+        assertEquals("Jumlah pemakaian MosqueLogo berubah", 4, calls.size)
         assertFalse(
             "logo top bar harus memakai warna asli",
             calls.first { "logoUrl = logoUrl" in it }.contains("tint ="),
@@ -46,9 +46,11 @@ class LogoContrastRegressionTest {
             "logo banner info harus memakai warna asli",
             calls.first { "bundle.primary?.mosque?.logoUrl" in it }.contains("tint ="),
         )
-        assertFalse(
+        val qrCalls = calls.filter { "donation.qrImageUrl" in it }
+        assertEquals("Jumlah QR donasi yang memakai MosqueLogo berubah", 2, qrCalls.size)
+        assertTrue(
             "QR donasi tidak boleh di-tint",
-            calls.first { "donation.qrImageUrl" in it }.contains("tint ="),
+            qrCalls.none { it.contains("tint =") },
         )
         assertTrue(
             "logo perlu latar terang agar warna aslinya tetap terlihat",
