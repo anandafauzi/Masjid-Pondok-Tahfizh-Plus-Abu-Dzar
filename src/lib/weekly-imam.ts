@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { addDaysUTC, todayDateOnly } from "@/lib/datetime";
 import { saveDisplayThemePatch } from "@/lib/settings";
-import { normalizePrayerName } from "@/utils/constants";
+import { isPrayerName, normalizePrayerName } from "@/utils/constants";
 import {
   DAYS_OF_WEEK,
   PRAYERS,
@@ -70,9 +70,15 @@ export async function syncWeeklyToCalendar(
 ): Promise<number> {
   if (!weeklyItems) return 0;
 
-  // Filter out items without an imamName
+  // Filter out items without an imamName. Jumat Shubuh rotasi tetap disertakan
+  // agar muadzin yang diisi admin ikut tersinkron (imamnya diisi otomatis dari rolling).
   const activeRules = weeklyItems.filter(
-    (item) => item.isActive && item.imamName && item.imamName.trim() !== ""
+    (item) =>
+      item.isActive &&
+      (item.imamName?.trim() !== "" ||
+        (item.dayOfWeek === 5 &&
+          isPrayerName(item.prayerName, "fajr") &&
+          item.muadzinName?.trim() !== ""))
   );
 
   const todayUTC = todayDateOnly();

@@ -111,6 +111,24 @@ export async function getImamSchedulesBetween(
         const key = `${ymd}_${prayerKey}`;
         const isFridaySubuh = dayOfWeek === 5 && isPrayerName(prayer, "fajr");
 
+        // Cari aturan mingguan untuk hari/shalat ini, termasuk Jumat Shubuh rotasi
+        // yang imamName-nya kosong tetapi muadzinName-nya bisa diisi admin.
+        const rawRule = weeklyRules.find(
+          (r) =>
+            r.dayOfWeek === dayOfWeek &&
+            normalizePrayerName(r.prayerName).toLowerCase() === prayerKey &&
+            r.isActive &&
+            ((r.imamName && r.imamName.trim() !== "") ||
+              (isFridaySubuh && r.muadzinName && r.muadzinName.trim() !== ""))
+        );
+
+        const isRuleValid = rawRule
+          ? (!rawRule.effectiveFrom || ymd >= rawRule.effectiveFrom) &&
+            (rawRule.isPermanent || !rawRule.effectiveUntil || ymd <= rawRule.effectiveUntil)
+          : false;
+
+        const rule = isRuleValid ? rawRule : undefined;
+
         if (existingMap.has(key)) {
           // If Friday Shubuh exists in DB from recurring synchronization, but there is an active rolling sequence,
           // ensure it reflects the rolling sequence unless it is an explicit manual override with custom notes.
@@ -122,6 +140,8 @@ export async function getImamSchedulesBetween(
                 merged[idx] = {
                   ...merged[idx],
                   imamName: fridaySubuhRollingName,
+                  muadzinName:
+                    rule?.muadzinName?.trim() || merged[idx].muadzinName,
                   notes: "Rotasi Shubuh Jumat",
                 };
               }
@@ -129,23 +149,6 @@ export async function getImamSchedulesBetween(
           }
           continue;
         }
-
-        // Synthesize missing prayers from weekly rules or Friday rolling
-        const rawRule = weeklyRules.find(
-          (r) =>
-            r.dayOfWeek === dayOfWeek &&
-            normalizePrayerName(r.prayerName).toLowerCase() === prayerKey &&
-            r.isActive &&
-            r.imamName &&
-            r.imamName.trim() !== ""
-        );
-
-        const isRuleValid = rawRule
-          ? (!rawRule.effectiveFrom || ymd >= rawRule.effectiveFrom) &&
-            (rawRule.isPermanent || !rawRule.effectiveUntil || ymd <= rawRule.effectiveUntil)
-          : false;
-
-        const rule = isRuleValid ? rawRule : undefined;
 
         // For Friday Shubuh, if rolling imam exists, it takes precedence over static weekly rule
         const imamName = isFridaySubuh && fridaySubuhRollingName
