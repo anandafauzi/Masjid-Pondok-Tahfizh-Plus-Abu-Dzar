@@ -69,6 +69,10 @@ class MainActivity : ComponentActivity() {
                             if (enabled) {
                                 activateReminders()
                                 requestNotificationPermission()
+                            } else {
+                                // Hentikan alarm terjadwal saat notifikasi dimatikan.
+                                // Service akan berhenti sendiri setelah menerima pref terbaru.
+                                PrayerReminderScheduler.scheduleNext(this@MainActivity, repository)
                             }
                         }
                     },

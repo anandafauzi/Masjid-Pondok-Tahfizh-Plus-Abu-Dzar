@@ -367,6 +367,10 @@ export function TvDisplay({
   // Otomatis aktifkan mode Khutbah Jumat 40 menit di TV sesuai jadwal waktu sholat Dzuhur Jumat
   const autoFridayKhutbah = useMemo(() => {
     if (!data || !isFriday) return null;
+    const isHolidayFriday =
+      Boolean(data.jumat?.isHoliday) && data.jumat?.fridayDate === data.today;
+    // Jumat libur: jangan aktifkan mode khutbah otomatis (kecuali ada sesi manual dari DB).
+    if (isHolidayFriday && !data.khutbah) return null;
 
     const dhuhrEvent = data.iqamahEvents?.find((e) => e.key === "dhuhr");
     let dhuhrStartMs: number;
@@ -620,7 +624,10 @@ export function TvDisplay({
       return;
     }
     const activeEv = iqamahActive ?? prayerTimeReached?.event;
-    if (!activeEv || (isFriday && isPrayerName(activeEv.label, "dhuhr"))) {
+    if (
+      !activeEv ||
+      (isFriday && autoFridayKhutbah?.isActive && isPrayerName(activeEv.label, "dhuhr"))
+    ) {
       lastBeepSecRef.current = null;
       return;
     }
@@ -655,8 +662,11 @@ export function TvDisplay({
     );
     const durationMs = durationMinutes * 60_000;
 
+    const isHolidayFriday =
+      Boolean(data.jumat?.isHoliday) && data.jumat?.fridayDate === data.today;
+
     for (const ev of data.iqamahEvents) {
-      if (isFriday && ev.key === "dhuhr") continue; // Di hari Jumat, Dzuhur digantikan Khutbah Jumat 40 menit
+      if (isFriday && !isHolidayFriday && ev.key === "dhuhr") continue; // Di hari Jumat (bukan libur), Dzuhur digantikan Khutbah Jumat 40 menit
       const iqTarget = new Date(ev.iqamahTarget).getTime();
       const endShalatMs = iqTarget + durationMs;
 
@@ -799,7 +809,13 @@ export function TvDisplay({
   const activeIqamahEvent = iqamahActive ?? prayerTimeReached?.event;
   const isPrayerOverlayVisible = (() => {
     if (khutbahVisible || !activeIqamahEvent) return false;
-    if (isFriday && isPrayerName(activeIqamahEvent.label, "dhuhr")) return false;
+    if (
+      isFriday &&
+      autoFridayKhutbah?.isActive &&
+      isPrayerName(activeIqamahEvent.label, "dhuhr")
+    ) {
+      return false;
+    }
     return new Date(activeIqamahEvent.iqamahTarget).getTime() > serverNow;
   })();
 
@@ -1020,7 +1036,7 @@ export function TvDisplay({
           if (khutbahVisible) return null;
           const activeEv = activeIqamahEvent;
           if (!activeEv) return null;
-          if (isFriday && isPrayerName(activeEv.label, "dhuhr")) return null;
+          if (isFriday && autoFridayKhutbah?.isActive && isPrayerName(activeEv.label, "dhuhr")) return null;
           const iqTarget = new Date(activeEv.iqamahTarget).getTime();
           if (iqTarget <= serverNow) return null;
 

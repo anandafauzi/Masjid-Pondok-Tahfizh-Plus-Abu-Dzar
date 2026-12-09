@@ -10,13 +10,17 @@ import kotlinx.coroutines.launch
 
 class ReminderRefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val appContext = context.applicationContext
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
-                val repository = PrayerRepository(context)
-                PrayerReminderScheduler.scheduleNext(context, repository)
-                SyncWorker.enqueueNow(context)
-                PrayerReminderService.start(context)
+                val repository = PrayerRepository(appContext)
+                val prefs = repository.settings.prefsAfterMigration()
+                PrayerReminderScheduler.scheduleNext(appContext, repository)
+                SyncWorker.enqueueNow(appContext)
+                if (prefs.notificationsEnabled) {
+                    PrayerReminderService.start(appContext)
+                }
             } finally {
                 pending.finish()
             }

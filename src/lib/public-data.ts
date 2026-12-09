@@ -121,6 +121,7 @@ export interface TvData {
     khatibName: string | null;
     sermonTopic: string | null;
     imamSubuh: string | null;
+    isHoliday: boolean;
   };
   khatibUpcoming: Array<{
     id: string;
@@ -515,6 +516,9 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
   );
 
   const isFridayToday = today.getUTCDay() === 5;
+  const isFridayHoliday = Boolean(
+    fridaySchedule?.isHoliday || holidaySet.has(dateOnlyToString(today))
+  );
   const dhuhrStart = combineDateTime(today, prayerTimes.dhuhr);
 
   // Jika ada sesi khutbah dari database, gunakan endsAt sesi tersebut.
@@ -527,7 +531,7 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
   let resolvedKhutbah = khutbah;
   if (
     !resolvedKhutbah &&
-    !fridaySchedule?.isHoliday &&
+    !isFridayHoliday &&
     isFridayToday &&
     referenceNow >= dhuhrStart &&
     referenceNow < dhuhrEnd
@@ -545,7 +549,8 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
   let resolvedNextIqamah = nextIqamah;
   const isKhutbahActiveNow = Boolean(
     isFridayToday &&
-    (resolvedKhutbah || (referenceNow >= dhuhrStart && referenceNow < dhuhrEnd))
+    (resolvedKhutbah ||
+      (!isFridayHoliday && referenceNow >= dhuhrStart && referenceNow < dhuhrEnd))
   );
   if (isKhutbahActiveNow && isPrayerName(resolvedNextIqamah?.label, "dhuhr")) {
     resolvedNextIqamah = null;
@@ -645,6 +650,9 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
       khatibName: fridaySchedule?.khatibName ?? rollingKhatib?.name ?? null,
       sermonTopic: fridaySchedule?.sermonTopic ?? null,
       imamSubuh: rollingImam?.name ?? null,
+      isHoliday: Boolean(
+        fridaySchedule?.isHoliday || holidaySet.has(dateOnlyToString(friday))
+      ),
     },
     khatibUpcoming: resolvedKhatibUpcoming
       .filter(

@@ -22,7 +22,9 @@ class SyncWorker(
         val result = repository.refresh()
         return if (result.isSuccess) {
             PrayerReminderScheduler.scheduleNext(applicationContext, repository)
-            PrayerReminderService.start(applicationContext)
+            if (repository.settings.prefsAfterMigration().notificationsEnabled) {
+                PrayerReminderService.start(applicationContext)
+            }
             Result.success()
         } else {
             Result.retry()
