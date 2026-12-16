@@ -19,7 +19,7 @@ import {
   PRAYER_NAMES,
   PRAYER_NAMES_ARABIC,
 } from "@/utils/constants";
-import { Calendar, Timer, Sparkles } from "lucide-react";
+import { Calendar, Timer } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -198,7 +198,7 @@ export default async function JadwalShalatPage() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#557a64]" />
+                <Calendar className="h-4 w-4 text-[#557a64]" />
                 <h2 className="text-base font-bold text-slate-900">
                   Jadwal Adzan &amp; Iqamah Hari Ini
                 </h2>

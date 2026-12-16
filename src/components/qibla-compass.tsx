@@ -6,12 +6,12 @@ import {
   Navigation,
   MapPin,
   RotateCw,
-  Sparkles,
   Smartphone,
   CheckCircle2,
   HelpCircle,
   Sliders,
   RefreshCw,
+  Compass,
 } from "lucide-react";
 
 interface QiblaCompassProps {
@@ -418,7 +418,7 @@ export function QiblaCompass({
           {isAligned ? (
             <>
               <CheckCircle2 className="h-4 w-4 text-white" />
-              <span>✨ ALHAMDULILLAH, TEPAT MENGARAH KIBLAT ✨</span>
+              <span>ALHAMDULILLAH, TEPAT MENGARAH KIBLAT</span>
             </>
           ) : diff > 0 ? (
             <>
@@ -505,7 +505,7 @@ export function QiblaCompass({
                   }`}
                   title={`Ka'bah (${qiblaAngle}°)`}
                 >
-                  <span className="text-xl">🕋</span>
+                  <Compass className="h-5 w-5" />
                 </div>
                 {/* Pointer Arrow down towards center */}
                 <div
@@ -583,7 +583,7 @@ export function QiblaCompass({
             </button>
           ) : (
             <div className="inline-flex items-center gap-2 rounded-xl bg-[#f4f7f5] border border-[#d2dfd6] px-4 py-2 text-xs font-bold text-[#395243]">
-              <Sparkles className="h-4 w-4 text-[#557a64]" />
+              <Compass className="h-4 w-4 text-[#557a64]" />
               <span>Sensor Kompas HP Aktif &amp; Berputar Live</span>
             </div>
           )}
@@ -697,7 +697,7 @@ export function QiblaCompass({
         {/* Sharia Reference & Hadith */}
         <div className="rounded-3xl border border-[#eddcb2] bg-gradient-to-br from-[#fdfbf7] via-[#faf4e6] to-[#f4ebd2] p-6 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
-            <Sparkles className="h-5 w-5 text-[#8a6820]" />
+            <Compass className="h-5 w-5 text-[#8a6820]" />
             <h3 className="text-base font-bold text-[#19261f]">
               Dalil Menghadap Kiblat
             </h3>

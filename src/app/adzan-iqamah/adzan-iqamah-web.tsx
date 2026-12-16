@@ -5,7 +5,7 @@ import { PublicShell } from "@/components/public-shell";
 import { MuadzinSelectorCard } from "@/components/muadzin-selector";
 import type { TvData } from "@/lib/public-data";
 import { PRAYER_NAMES_ARABIC } from "@/utils/constants";
-import { Timer, Clock, Sparkles, CheckCircle2 } from "lucide-react";
+import { Timer, Clock, CheckCircle2, LoaderCircle } from "lucide-react";
 import {
   triggerPrayerAlerts,
   type FiredPrayerKeys,
@@ -152,8 +152,8 @@ export function AdzanIqamahWebPage() {
 
       {!data ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-12 text-center text-slate-500 shadow-sm">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-sage-50 text-sage-600 animate-spin mb-3">
-            ⏳
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-sage-50 text-sage-600">
+            <LoaderCircle className="h-6 w-6 animate-spin" />
           </div>
           <p className="font-semibold text-slate-900">Sinkronisasi Waktu Masjid...</p>
         </div>
@@ -167,7 +167,7 @@ export function AdzanIqamahWebPage() {
               {upcoming ? (
                 <>
                   <div className="inline-flex items-center gap-2 rounded-full border border-sage-200/80 bg-sage-50 px-4 py-1 text-xs font-bold uppercase tracking-wider text-sage-800 shadow-sm">
-                    <Sparkles className="h-3.5 w-3.5 text-sage-600" />
+                    <Timer className="h-3.5 w-3.5 text-sage-600" />
                     <span>
                       {upcoming.isBetweenAdhanAndIqamah
                         ? "Adzan Selesai • Menuju Iqamah"
@@ -290,7 +290,7 @@ export function AdzanIqamahWebPage() {
                             </span>
                           ) : isCurrent ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-sage-600 px-3 py-1 text-xs font-bold text-white shadow-sm animate-pulse">
-                              <Sparkles className="h-3.5 w-3.5" />
+                              <Timer className="h-3.5 w-3.5" />
                               <span>Sedang Berjalan</span>
                             </span>
                           ) : (

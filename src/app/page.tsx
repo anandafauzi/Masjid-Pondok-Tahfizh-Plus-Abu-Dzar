@@ -18,7 +18,6 @@ import {
   BookMarked,
   MonitorPlay,
   ArrowRight,
-  Sparkles,
   Quote,
   Clock,
   CalendarDays,
@@ -409,7 +408,7 @@ export default async function Home() {
             <div>
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#faf4e6] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#7c6630] border border-[#ecd8a6]">
-                  <Sparkles className="h-3 w-3 text-[#8a6820]" />
+                  <BookOpen className="h-3 w-3 text-[#8a6820]" />
                   {isFridayToday ? "Khutbah Jum'at Hari Ini" : "Jadwal Khatib Jum'at"}
                 </span>
                 <span className="text-xs font-bold text-[#8a6820] bg-[#f5efe4] px-2.5 py-1 rounded-lg border border-[#ded5c4]">

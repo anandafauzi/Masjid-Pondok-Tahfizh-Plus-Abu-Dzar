@@ -5,7 +5,8 @@ export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#faf7f2] bg-islamic-pattern px-4 py-16 text-center text-[#19261f]">
       <div className="relative max-w-md rounded-3xl border border-[#ded5c4] bg-white/95 p-8 shadow-xl sm:p-10">
-        <span className="text-5xl">🕌</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo-masjid.png" alt="" className="mx-auto h-16 w-16 object-contain" />
         <h1 className="mt-4 text-3xl font-black tracking-tight text-[#19261f]">
           404 - Halaman Tidak Ditemukan
         </h1>

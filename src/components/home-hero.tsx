@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PRAYER_NAMES_ARABIC } from "@/utils/constants";
 import type { PrayerTimesStrings } from "@/lib/prayer-times";
-import { Clock, Calendar, Tv, ArrowRight, Sparkles } from "lucide-react";
+import { Clock, Calendar, Tv, ArrowRight, BookOpen } from "lucide-react";
 import { formatHijriDate } from "@/lib/hijri";
 
 interface HomeHeroProps {
@@ -122,7 +122,7 @@ export function HomeHero({
 
         {/* Mosque Badge & Name */}
         <div className="inline-flex items-center gap-2 rounded-full border border-[#d2dfd6] bg-[#f4f7f5] px-4 py-1 text-xs font-semibold tracking-wide text-[#466553]">
-          <Sparkles className="h-3.5 w-3.5 text-[#557a64]" />
+          <BookOpen className="h-3.5 w-3.5 text-[#557a64]" />
           <span>SISTEM INFORMASI MASJID RESMI</span>
         </div>
 
@@ -270,14 +270,6 @@ export function HomeHero({
           >
             <Tv className="h-4 w-4 text-[#557a64]" />
             <span>Buka TV Display Masjid</span>
-          </Link>
-
-          <Link
-            href="/adzan-iqamah"
-            className="flex items-center gap-2 rounded-xl border border-[#d2dfd6] bg-[#f4f7f5] hover:bg-[#e7efe9] px-5 py-2.5 text-xs font-semibold text-[#395243] shadow-sm active:scale-95 transition-all"
-          >
-            <Sparkles className="h-4 w-4 text-[#557a64]" />
-            <span>Hitung Mundur Iqamah</span>
           </Link>
         </div>
       </div>

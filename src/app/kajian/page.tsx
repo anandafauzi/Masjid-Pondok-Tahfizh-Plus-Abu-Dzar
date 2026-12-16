@@ -9,7 +9,7 @@ import {
   CalendarOff,
   MapPin,
   User,
-  Sparkles,
+  Tag,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -100,7 +100,7 @@ export default async function KajianPage() {
                           : "bg-[#f4f7f5] border-[#d2dfd6] text-[#395243]"
                     }`}
                   >
-                    <Sparkles className="h-3 w-3" />
+                    <Tag className="h-3 w-3" />
                     <span>{kajianTypeLabel(item.kajianType)}</span>
                   </span>
                   <div className="flex items-center gap-1 text-xs text-slate-500">

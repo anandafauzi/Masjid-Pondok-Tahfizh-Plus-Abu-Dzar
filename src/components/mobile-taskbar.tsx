@@ -32,13 +32,11 @@ import {
   Clock,
   User,
   Mic,
-  Sparkles,
   CheckCircle2,
   X,
   Sliders,
   Download,
   Smartphone,
-  Share2,
   Compass,
 } from "lucide-react";
 
@@ -577,7 +575,7 @@ export function MobilePrayerTaskbar() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <span className="inline-flex items-center gap-1 rounded-full bg-sage-100 px-2.5 py-0.5 text-[10px] font-bold text-sage-800 border border-sage-200">
-                      <Sparkles className="h-3 w-3 text-sage-600" />
+                      <Clock className="h-3 w-3 text-sage-600" />
                       <span>{prayerState.badgeText}</span>
                     </span>
                     <h4 className="mt-2 text-2xl font-black text-slate-900">

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { MASJID_INFO } from "@/utils/constants";
-import { MobilePrayerTaskbar } from "@/components/mobile-taskbar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import {
   Compass,
@@ -11,21 +10,23 @@ import {
   Users,
   BookOpen,
   BookMarked,
-  Timer,
   ExternalLink,
   HandCoins,
+  Download,
 } from "lucide-react";
 
 const LINKS = [
   { href: "/", label: "Beranda", icon: Home },
   { href: "/jadwal-shalat", label: "Jadwal Shalat", icon: Calendar },
   { href: "/jadwal-imam", label: "Imam & Muadzin", icon: Users },
-  { href: "/kiblat", label: "Arah Kiblat", icon: Compass },
   { href: "/jadwal-jumat", label: "Khatib Jumat", icon: BookOpen },
   { href: "/kajian", label: "Kajian", icon: BookMarked },
+  { href: "/kiblat", label: "Arah Kiblat", icon: Compass },
   { href: "/donasi", label: "Donasi", icon: HandCoins },
-  { href: "/adzan-iqamah", label: "Adzan–Iqamah", icon: Timer },
 ];
+
+const ANDROID_APK_URL =
+  "https://github.com/anandafauzi/Masjid-Pondok-Tahfizh-Plus-Abu-Dzar/releases/latest/download/app-release.apk";
 
 export interface PublicMosqueInfo {
   name: string;
@@ -99,10 +100,7 @@ export function PublicShell({
           {appMode ? (
             /* Status WIB — aplikasi Android memakai bottom navigation saja. */
             <div className="hidden shrink-0 items-center gap-2 rounded-xl border border-[#d2dfd6] bg-white/80 px-3 py-1.5 text-[11px] font-bold text-[#466553] shadow-sm sm:flex">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2d946e] opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#2d946e]" />
-              </span>
+              <span className="h-2 w-2 rounded-full bg-[#2d946e]" />
               WIB · UTC+7
             </div>
           ) : (
@@ -115,7 +113,7 @@ export function PublicShell({
                     <Link
                       key={link.href}
                       href={link.href}
-                      className="group flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition-all hover:bg-[#f4f7f5] hover:text-[#395243]"
+                      className="group flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-[#f4f7f5] hover:text-[#395243]"
                     >
                       <Icon className="h-3.5 w-3.5 text-[#557a64] transition-colors" />
                       <span>{link.label}</span>
@@ -126,6 +124,16 @@ export function PublicShell({
 
               {/* Action Buttons */}
               <div className="flex items-center gap-2">
+                <a
+                  href={ANDROID_APK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Unduh Aplikasi Android"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#d2dfd6] bg-white px-3 py-1.5 text-xs font-semibold text-[#395243] shadow-sm transition-colors hover:bg-[#f4f7f5]"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#557a64]" />
+                  <span>Aplikasi Android</span>
+                </a>
                 <Link
                   href="/tv"
                   target="_blank"
@@ -161,18 +169,23 @@ export function PublicShell({
       </header>
 
       {/* Main Content Area */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 pb-28 sm:px-6 sm:pb-12 lg:px-8 print:p-0 print:m-0 print:max-w-none">
+      <main className={`mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8 print:p-0 print:m-0 print:max-w-none ${appMode ? "pb-28 sm:pb-12" : "pb-10"}`}>
         {children}
       </main>
 
       {/* Clean Minimalist Modern Footer */}
-      <footer className="mt-auto border-t border-slate-100 bg-[#fafcfa] pb-24 sm:pb-0 print:hidden text-slate-600">
+      <footer className={`mt-auto border-t border-slate-100 bg-[#fafcfa] print:hidden text-slate-600 ${appMode ? "pb-24 sm:pb-0" : ""}`}>
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-3">
             {/* Mosque Identity */}
             <div>
               <div className="flex items-center gap-2.5">
-                <span className="text-xl">🕌</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={mosque.logoUrl || "/logo-masjid.png"}
+                  alt=""
+                  className="h-7 w-7 rounded-lg object-contain ring-1 ring-[#ded5c4]"
+                />
                 <span className="text-sm font-bold text-slate-900">
                   {mosque.name}
                 </span>
@@ -193,42 +206,47 @@ export function PublicShell({
               </p>
               <ul className="mt-3 space-y-2 text-xs text-slate-500">
                 <li>
+                  <Link href="/" className="hover:text-[#557a64] transition-colors">
+                    Beranda
+                  </Link>
+                </li>
+                <li>
                   <Link href="/jadwal-shalat" className="hover:text-[#557a64] transition-colors">
-                    • Jadwal Shalat 7 Hari &amp; Iqamah
+                    Jadwal Shalat
                   </Link>
                 </li>
                 <li>
                   <Link href="/jadwal-imam" className="hover:text-[#557a64] transition-colors">
-                    • Jadwal Imam &amp; Muadzin Harian
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/kiblat" className="hover:text-[#557a64] transition-colors">
-                    • Kompas Arah Kiblat Digital
+                    Imam &amp; Muadzin
                   </Link>
                 </li>
                 <li>
                   <Link href="/jadwal-jumat" className="hover:text-[#557a64] transition-colors">
-                    • Jadwal Khatib Khutbah Jumat
+                    Khatib Jumat
                   </Link>
                 </li>
                 <li>
                   <Link href="/kajian" className="hover:text-[#557a64] transition-colors">
-                    • Agenda Kajian Rutin &amp; Tabligh Akbar
+                    Kajian
                   </Link>
                 </li>
                 <li>
-                  <Link href="/donasi" className="hover:text-[#557a64] transition-colors">
-                    • Informasi Donasi &amp; QRIS Masjid
+                  <Link href="/kiblat" className="hover:text-[#557a64] transition-colors">
+                    Arah Kiblat
                   </Link>
                 </li>
                 {!appMode && (
                   <li>
                     <Link href="/tv" className="hover:text-[#557a64] transition-colors">
-                      • TV Display Digital Masjid
+                      TV Display
                     </Link>
                   </li>
                 )}
+                <li>
+                  <Link href="/donasi" className="hover:text-[#557a64] transition-colors">
+                    Donasi
+                  </Link>
+                </li>
               </ul>
             </div>
 
@@ -244,12 +262,23 @@ export function PublicShell({
                 href={mosque.mapUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#d2dfd6] bg-white px-3.5 py-2 text-xs font-semibold text-[#395243] shadow-sm transition-all hover:bg-[#f4f7f5] hover:border-[#b0c7b7]"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#d2dfd6] bg-white px-3.5 py-2 text-xs font-semibold text-[#395243] shadow-sm transition-colors hover:bg-[#f4f7f5] hover:border-[#b0c7b7]"
               >
                 <MapPin className="h-3.5 w-3.5 text-[#557a64]" />
                 <span>Buka Petunjuk Arah Google Maps</span>
                 <ExternalLink className="h-3 w-3 opacity-50" />
               </a>
+              {!appMode ? (
+                <a
+                  href={ANDROID_APK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#d2dfd6] bg-white px-3.5 py-2 text-xs font-semibold text-[#395243] shadow-sm transition-colors hover:bg-[#f4f7f5] hover:border-[#b0c7b7] sm:ml-2"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#557a64]" />
+                  <span>Unduh Aplikasi Android</span>
+                </a>
+              ) : null}
               <p className="mt-4 text-[11px] text-slate-400">
                 Waktu shalat dihitung otomatis mengacu pada koordinat lintang &amp; bujur masjid dengan zona WIB.
               </p>
@@ -273,10 +302,12 @@ export function PublicShell({
         </div>
       </footer>
 
-      {/* Navigasi bawah: aplikasi Android; taskbar lama: web. */}
-      <div className="print:hidden">
-        {appMode ? <MobileBottomNav /> : <MobilePrayerTaskbar />}
-      </div>
+      {/* Navigasi bawah hanya untuk mode aplikasi Android (webview). */}
+      {appMode ? (
+        <div className="print:hidden">
+          <MobileBottomNav />
+        </div>
+      ) : null}
     </div>
   );
 }

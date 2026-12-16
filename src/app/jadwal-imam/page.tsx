@@ -20,7 +20,7 @@ import {
   formatDateOnlyShort,
   todayDateOnly,
 } from "@/lib/datetime";
-import { Users, Sparkles, UserCheck, Mic } from "lucide-react";
+import { Users, UserCheck, Mic, CalendarDays, Moon } from "lucide-react";
 import { getPrayerArabicName, normalizePrayerName } from "@/utils/constants";
 
 export const dynamic = "force-dynamic";
@@ -120,7 +120,7 @@ export default async function JadwalImamPage() {
         {rollingImam && (
           <div className="mb-3 p-2 bg-amber-50 border border-black rounded text-[9pt] flex items-center justify-between">
             <span>
-              ⭐ <b>Imam Shubuh Jumat Pekan Ini:</b> {rollingImam.name} ({formatDateOnlyLong(friday)})
+              <b>Imam Shubuh Jumat Pekan Ini:</b> {rollingImam.name} ({formatDateOnlyLong(friday)})
             </span>
             <span className="font-mono text-[8pt]">
               Rotasi {rollingImam.index + 1} dari {rollingImam.total}
@@ -239,7 +239,7 @@ export default async function JadwalImamPage() {
           <section className="mb-8 rounded-2xl border border-[#d2dfd6] bg-[#fbfdfc] p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f7f5] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#395243] border border-[#d2dfd6]">
-                <Sparkles className="h-3 w-3 text-[#557a64]" />
+                <CalendarDays className="h-3 w-3 text-[#557a64]" />
                 Imam Shubuh Jumat Pekan Ini
               </span>
               <span className="text-xs font-semibold text-slate-500">
@@ -263,7 +263,7 @@ export default async function JadwalImamPage() {
           <section className="mb-8 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800 border border-emerald-200">
-                <Sparkles className="h-3 w-3 text-emerald-600" />
+                <Moon className="h-3 w-3 text-emerald-600" />
                 Imam Tarawih Malam Ini
               </span>
               <span className="text-xs font-semibold text-emerald-800/80">

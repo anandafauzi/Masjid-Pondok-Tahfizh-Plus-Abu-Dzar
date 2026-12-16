@@ -1,11 +1,14 @@
+import { redirect } from "next/navigation";
 import { isAppWebView } from "@/lib/app-mode";
 import { AdzanIqamahAppPage } from "./adzan-iqamah-app";
-import { AdzanIqamahWebPage } from "./adzan-iqamah-web";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function AdzanIqamahPage() {
   const appMode = await isAppWebView();
-  return appMode ? <AdzanIqamahAppPage /> : <AdzanIqamahWebPage />;
+  // Halaman Adzan–Iqamah hanya dipertahankan untuk aplikasi Android.
+  // Pengunjung website dialihkan ke beranda; backend/API tidak diubah.
+  if (!appMode) redirect("/");
+  return <AdzanIqamahAppPage />;
 }
