@@ -24,8 +24,8 @@ android {
         applicationId = "id.or.id.masjidabudzar"
         minSdk = 24
         targetSdk = 36
-        versionCode = 48
-        versionName = "2.7.20"
+        versionCode = 49
+        versionName = "2.7.21"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
