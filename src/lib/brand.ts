@@ -47,10 +47,3 @@ export async function getBrand(): Promise<BrandInfo> {
 export function brandIconUrl(version: string): string {
   return `/api/public/logo?v=${version}`;
 }
-
-export function brandManifestUrl(
-  variant: "public" | "admin",
-  version: string
-): string {
-  return `/api/public/manifest?variant=${variant}&v=${version}`;
-}

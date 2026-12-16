@@ -78,10 +78,8 @@ export function MobilePrayerTaskbar() {
   // Track last played prayer to prevent repeat triggers
   const lastTriggeredKey = useRef<string | null>(null);
 
-  // PWA Install Prompt State
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isStandalone, setIsStandalone] = useState(false);
+  // Android app download info (auto-updated from /api/public/app-update)
+  const [androidApp, setAndroidApp] = useState<{ versionName: string; apkUrl: string } | null>(null);
 
   // 1. Fetch live TV / Prayer data
   const loadData = useCallback(async () => {
@@ -125,21 +123,25 @@ export function MobilePrayerTaskbar() {
     window.addEventListener("touchstart", handleFirstTouch, { once: true, passive: true });
     window.addEventListener("click", handleFirstTouch, { once: true });
 
-    // PWA Install Prompt & Notification Check
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let handleBeforeInstall: ((e: any) => void) | null = null;
+    // Notification permission check
     if (typeof window !== "undefined") {
       setNotifGranted("Notification" in window && Notification.permission === "granted");
-      if (window.matchMedia("(display-mode: standalone)").matches) {
-        setIsStandalone(true);
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      handleBeforeInstall = (e: any) => {
-        e.preventDefault();
-        setDeferredPrompt(e);
-      };
-      window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     }
+
+    // Fetch latest Android app download info (stays current with each release)
+    fetch("/api/public/app-update", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (info && typeof info.apkUrl === "string" && info.apkUrl) {
+          setAndroidApp({
+            versionName: typeof info.versionName === "string" ? info.versionName : "",
+            apkUrl: info.apkUrl,
+          });
+        }
+      })
+      .catch(() => {
+        // keep fallback link
+      });
 
     return () => {
       clearInterval(dataPoll);
@@ -147,9 +149,6 @@ export function MobilePrayerTaskbar() {
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("touchstart", handleFirstTouch);
       window.removeEventListener("click", handleFirstTouch);
-      if (handleBeforeInstall) {
-        window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
-      }
     };
   }, [loadData]);
 
@@ -371,16 +370,6 @@ export function MobilePrayerTaskbar() {
     const granted = await requestAdzanNotificationPermission();
     setNotifGranted(granted);
     updateSetting("notificationsEnabled", granted);
-  };
-
-  const handleInstallApp = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === "accepted") {
-      setDeferredPrompt(null);
-      setIsStandalone(true);
-    }
   };
 
   if (!mounted) return null;
@@ -928,53 +917,38 @@ export function MobilePrayerTaskbar() {
 
               </div>
 
-              {/* SECTION: PETUNJUK & TOMBOL PASANG KE TASKBAR HP (PWA) */}
+              {/* SECTION: UNDUH APLIKASI ANDROID */}
               <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-slate-800">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-xl border border-amber-300">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 border border-amber-300">
                       <Smartphone className="h-5 w-5 text-amber-800" />
                     </div>
                     <div>
                       <h4 className="text-sm font-extrabold text-slate-900">
-                        Pasang ke Layar Utama &amp; Taskbar HP
+                        Unduh Aplikasi Android
                       </h4>
                       <p className="text-[11px] text-slate-600">
-                        Akses cepat satu ketukan seperti aplikasi bawaan HP
+                        Aplikasi resmi Masjid Abu Dzar untuk HP Android
+                        {androidApp?.versionName ? ` · versi terbaru v${androidApp.versionName}` : ""}
                       </p>
                     </div>
                   </div>
-
-                  {deferredPrompt && (
-                    <button
-                      type="button"
-                      onClick={handleInstallApp}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-black text-slate-950 shadow-md hover:bg-amber-300 active:scale-95 transition-all shrink-0 animate-pulse"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Instal Sekarang</span>
-                    </button>
-                  )}
                 </div>
 
-                <div className="mt-3.5 pt-3 border-t border-amber-200/80 space-y-2 text-xs text-slate-700">
-                  {isStandalone ? (
-                    <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs bg-emerald-100/80 rounded-xl p-2.5 border border-emerald-300">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                      <span>Aplikasi telah terpasang di HP Anda. Ikon dapat disematkan ke bar bawah / taskbar HP!</span>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-start gap-2">
-                        <span className="font-bold text-slate-900 shrink-0">🤖 Android:</span>
-                        <span>Ketuk menu titik tiga <strong>⋮</strong> di pojok kanan atas browser Chrome → Pilih <strong>&quot;Tambahkan ke Layar Utama&quot;</strong> atau <strong>&quot;Instal Aplikasi&quot;</strong>.</span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <span className="font-bold text-slate-900 shrink-0">🍏 iPhone:</span>
-                        <span>Ketuk tombol <strong>Bagikan (Share)</strong> <Share2 className="inline h-3 w-3 text-slate-900" /> di bar bawah Safari → Pilih <strong>&quot;Tambah ke Layar Utama&quot;</strong> (Add to Home Screen).</span>
-                      </div>
-                    </>
-                  )}
+                <div className="mt-3.5 pt-3 border-t border-amber-200/80 space-y-3">
+                  <a
+                    href={androidApp?.apkUrl || "https://github.com/anandafauzi/Masjid-Pondok-Tahfizh-Plus-Abu-Dzar/releases/latest/download/app-release.apk"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-slate-950 shadow-md hover:bg-amber-300 active:scale-[0.99] transition-all"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Unduh APK Android{androidApp?.versionName ? ` (v${androidApp.versionName})` : ""}</span>
+                  </a>
+                  <p className="text-[11px] leading-relaxed text-slate-600">
+                    Link unduhan mengikuti rilis terbaru otomatis. Setelah unduh, buka file APK lalu izinkan pemasangan dari sumber ini jika diminta.
+                  </p>
                 </div>
               </div>
 

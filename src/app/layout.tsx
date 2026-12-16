@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Amiri } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
-import { brandIconUrl, brandManifestUrl, getBrand } from "@/lib/brand";
+import { brandIconUrl, getBrand } from "@/lib/brand";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -26,13 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `Sistem Informasi ${brand.name} | Pondok Tahfizh Plus`,
     description: `Sistem Informasi & Jadwal Shalat Digital ${brand.name}, Rumpin - Bogor`,
-    manifest: brandManifestUrl("public", brand.version),
     applicationName: brand.name,
-    appleWebApp: {
-      capable: true,
-      title: brand.name,
-      statusBarStyle: "black-translucent",
-    },
     icons: {
       icon: [
         { url: icon, type: brand.iconType, sizes: "192x192" },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -12,9 +12,11 @@ import {
   Eye,
   EyeOff,
   Download,
-  CheckCircle2,
   ShieldCheck,
 } from "lucide-react";
+
+const ANDROID_APK_URL =
+  "https://github.com/anandafauzi/Masjid-Pondok-Tahfizh-Plus-Abu-Dzar/releases/latest/download/app-release.apk";
 
 interface AdminLoginViewProps {
   logoUrl?: string | null;
@@ -30,43 +32,6 @@ export function AdminLoginView({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isStandalone, setIsStandalone] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      if (
-        window.matchMedia("(display-mode: standalone)").matches ||
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (window.navigator as any).standalone === true
-      ) {
-        setIsStandalone(true);
-      }
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const handleBeforeInstall = (e: any) => {
-        e.preventDefault();
-        setDeferredPrompt(e);
-      };
-      window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-      return () => {
-        window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
-      };
-    }
-  }, []);
-
-  const handleInstallAdminApp = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === "accepted") {
-      setDeferredPrompt(null);
-      setIsStandalone(true);
-      toast.success("Aplikasi Admin berhasil dipasang ke Layar Utama!");
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,29 +165,20 @@ export function AdminLoginView({
             </button>
           </form>
 
-          {/* Tombol Install PWA Khusus Admin */}
+          {/* Unduh Aplikasi Android */}
           <div className="mt-6 border-t border-[#ded5c4] pt-5">
-            {isStandalone ? (
-              <div className="flex items-center justify-center gap-2 rounded-2xl bg-[#eaf6f0] p-3 text-xs font-bold text-[#1e6149] border border-[#2d946e]/30">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2d946e]" />
-                <span>Aplikasi Admin DKM aktif di Layar Utama</span>
-              </div>
-            ) : deferredPrompt ? (
-              <button
-                type="button"
-                onClick={handleInstallAdminApp}
-                className="flex w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-[#1b4332] bg-[#f4faf7] px-4 py-3 text-xs font-black uppercase tracking-wider text-[#1b4332] shadow-sm transition-all hover:bg-[#1b4332] hover:text-white"
-              >
-                <Download className="h-4 w-4" />
-                <span>Install Aplikasi Admin DKM</span>
-              </button>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-[#ded5c4] bg-[#faf7f2] p-3 text-center">
-                <p className="text-[11px] font-semibold text-[#5c6e63]">
-                  💡 <strong>Tips:</strong> Klik menu browser (titik 3 di Chrome / tombol Share di Safari) lalu pilih <strong>&quot;Install Aplikasi&quot;</strong> atau <strong>&quot;Tambahkan ke Layar Utama&quot;</strong> untuk memasang aplikasi Admin ini secara mandiri.
-                </p>
-              </div>
-            )}
+            <a
+              href={ANDROID_APK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-[#1b4332] bg-[#f4faf7] px-4 py-3 text-xs font-black uppercase tracking-wider text-[#1b4332] shadow-sm transition-all hover:bg-[#1b4332] hover:text-white"
+            >
+              <Download className="h-4 w-4" />
+              <span>Unduh Aplikasi Android</span>
+            </a>
+            <p className="mt-2 text-center text-[11px] font-semibold text-[#5c6e63]">
+              Link mengikuti rilis terbaru otomatis.
+            </p>
           </div>
 
           {/* Footer Back */}

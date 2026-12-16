@@ -13,10 +13,11 @@ import {
   EyeOff,
   Smartphone,
   Download,
-  CheckCircle2,
-  Share2,
   ShieldCheck,
 } from "lucide-react";
+
+const ANDROID_APK_URL =
+  "https://github.com/anandafauzi/Masjid-Pondok-Tahfizh-Plus-Abu-Dzar/releases/latest/download/app-release.apk";
 
 function getSafeRedirectTarget(callbackUrl: string): string {
   try {
@@ -40,49 +41,12 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/admin";
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isStandalone, setIsStandalone] = useState(false);
-
   // Hanya alihkan setelah sesi benar-benar terautentikasi. Sebelumnya halaman
   // ini langsung me-redirect ke /admin sehingga form login tidak pernah tampil.
   useEffect(() => {
     if (status !== "authenticated") return;
     router.replace(getSafeRedirectTarget(callbackUrl));
   }, [status, callbackUrl, router]);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      if (
-        window.matchMedia("(display-mode: standalone)").matches ||
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (window.navigator as any).standalone === true
-      ) {
-        setIsStandalone(true);
-      }
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const handleBeforeInstall = (e: any) => {
-        e.preventDefault();
-        setDeferredPrompt(e);
-      };
-      window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-      return () => {
-        window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
-      };
-    }
-  }, []);
-
-  const handleInstallAdminApp = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === "accepted") {
-      setDeferredPrompt(null);
-      setIsStandalone(true);
-      toast.success("Aplikasi Admin berhasil dipasang ke Layar Utama!");
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -221,7 +185,7 @@ function LoginForm() {
           </button>
         </form>
 
-        {/* PWA Dedicated Admin Install Card */}
+        {/* Unduh Aplikasi Android */}
         <div className="mt-6 rounded-2xl border border-sage-200/80 bg-sage-50/60 p-4 text-left">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -230,43 +194,29 @@ function LoginForm() {
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-900 flex items-center gap-1">
-                  <span>Pasang Aplikasi Admin</span>
+                  <span>Unduh Aplikasi Android</span>
                   <ShieldCheck className="h-3.5 w-3.5 text-sage-600" />
                 </p>
                 <p className="text-[11px] text-slate-600">
-                  Membuka langsung Panel Admin (bukan dashboard jamaah)
+                  Aplikasi resmi Masjid Abu Dzar untuk HP Android
                 </p>
               </div>
             </div>
-
-            {deferredPrompt && (
-              <button
-                type="button"
-                onClick={handleInstallAdminApp}
-                className="inline-flex items-center gap-1 rounded-xl bg-sage-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-sage-700 active:scale-95 transition-all shrink-0 animate-pulse"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Instal</span>
-              </button>
-            )}
           </div>
 
-          <div className="mt-3 pt-2.5 border-t border-sage-200/60 text-[11px] text-slate-600 space-y-1">
-            {isStandalone ? (
-              <div className="flex items-center gap-1.5 text-sage-800 font-semibold">
-                <CheckCircle2 className="h-3.5 w-3.5 text-sage-600" />
-                <span>Aplikasi Admin telah aktif dalam mode layar penuh HP.</span>
-              </div>
-            ) : (
-              <>
-                <p>
-                  <strong className="text-slate-800">🤖 Android:</strong> Ketuk menu titik tiga <strong>⋮</strong> di Chrome → <strong>&quot;Tambahkan ke Layar Utama&quot;</strong> atau <strong>&quot;Instal Aplikasi&quot;</strong>.
-                </p>
-                <p>
-                  <strong className="text-slate-800">🍏 iPhone:</strong> Ketuk tombol <strong>Bagikan</strong> <Share2 className="inline h-3 w-3 text-slate-700" /> di Safari → <strong>&quot;Tambah ke Layar Utama&quot;</strong>.
-                </p>
-              </>
-            )}
+          <div className="mt-3 pt-2.5 border-t border-sage-200/60">
+            <a
+              href={ANDROID_APK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sage-600 px-3 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-sage-700 active:scale-[0.99] transition-all"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Unduh APK Android (terbaru)</span>
+            </a>
+            <p className="mt-2 text-[11px] text-slate-600">
+              Link mengikuti rilis terbaru otomatis.
+            </p>
           </div>
         </div>
 

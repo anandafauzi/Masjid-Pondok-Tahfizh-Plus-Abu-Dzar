@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getSessionUser } from "@/lib/api";
 import { getMosqueSettings } from "@/lib/settings";
-import { brandIconUrl, brandManifestUrl, getBrand } from "@/lib/brand";
+import { brandIconUrl, getBrand } from "@/lib/brand";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AdminLoginView } from "@/components/admin/admin-login-view";
 import { AuthSessionProvider } from "@/components/session-provider";
@@ -14,13 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `Panel Admin | ${brand.name}`,
     description: `Panel Administrasi ${brand.name}`,
-    manifest: brandManifestUrl("admin", brand.version),
     applicationName: "Admin DKM",
-    appleWebApp: {
-      capable: true,
-      title: "Admin DKM",
-      statusBarStyle: "black-translucent",
-    },
     icons: {
       icon: [
         { url: icon, type: brand.iconType, sizes: "192x192" },
