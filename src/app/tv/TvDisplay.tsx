@@ -33,6 +33,8 @@ import {
   VolumeX,
 } from "lucide-react";
 
+const WEATHER_REFRESH_MS = 5 * 60 * 1000;
+
 function clockString(ms: number, includeSeconds = true) {
   return new Intl.DateTimeFormat("id-ID", {
     hour: "2-digit",
@@ -254,22 +256,34 @@ export function TvDisplay({
     return () => clearInterval(clock);
   }, []);
 
-  // Weather fetch (auto-refreshes every 15 minutes)
+  // Weather fetch: refresh tiap 5 menit. Response gagal diabaikan supaya
+  // pembacaan terakhir yang valid tetap tampil, bukan angka rekaan.
   useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+
     const fetchWeather = async () => {
       try {
-        const res = await fetch("/api/public/weather");
-        if (res.ok) {
-          const w = await res.json();
-          setWeather(w);
-        }
+        const res = await fetch("/api/public/weather", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+
+        const w: WeatherInfo = await res.json();
+        if (active && typeof w?.temperature === "number") setWeather(w);
       } catch {
-        // Non-fatal
+        // Non-fatal: pertahankan data cuaca terakhir yang valid.
       }
     };
+
     fetchWeather();
-    const wTimer = setInterval(fetchWeather, 15 * 60 * 1000);
-    return () => clearInterval(wTimer);
+    const wTimer = setInterval(fetchWeather, WEATHER_REFRESH_MS);
+    return () => {
+      active = false;
+      controller.abort();
+      clearInterval(wTimer);
+    };
   }, []);
 
   // 1. Screen Wake Lock API (Anti-Sleep TV Display)
@@ -993,7 +1007,10 @@ export function TvDisplay({
               <div className="flex flex-col text-left leading-tight">
                 <div className="flex items-center gap-1 font-bold text-[#19261f]">
                   <span>{weather.temperature}°C</span>
-                  <span className="text-[10px] font-normal text-[#5a685e] hidden xl:inline">({weather.condition})</span>
+                  <span className="text-[10px] font-normal text-[#5a685e] hidden xl:inline">
+                    ({weather.condition}
+                    {weather.observedAt ? ` • ${weather.observedAt}` : ""})
+                  </span>
                 </div>
                 <span className="text-[9px] text-[#5a685e] font-medium truncate max-w-[120px]">
                   {weather.isFallback ? "Perkiraan" : weather.locationName}

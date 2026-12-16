@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { getMosqueSettings, getDisplaySettings } from "@/lib/settings";
 import { TIMEZONE } from "@/lib/datetime";
-import { getWeatherDescription, type WeatherInfo } from "@/lib/weather";
+import { normalizeWeatherResponse } from "@/lib/weather";
 
-export const revalidate = 900; // Cache 15 menit
+// Open-Meteo memperbarui data "current" tiap 15 menit. Cache 5 menit membuat
+// TV mengambil data baru maksimal 5 menit setelah sumber memperbaruinya.
+export const revalidate = 300;
 
 const FALLBACK_LAT = -6.442126;
 const FALLBACK_LON = 106.640654;
+const UPSTREAM_TIMEOUT_MS = 8000;
 
 function isValidLatitude(value: number): boolean {
   return Number.isFinite(value) && value >= -90 && value <= 90;
@@ -14,6 +17,14 @@ function isValidLatitude(value: number): boolean {
 
 function isValidLongitude(value: number): boolean {
   return Number.isFinite(value) && value >= -180 && value <= 180;
+}
+
+function unavailable(reason: string) {
+  // Jangan cache respons gagal: TV harus bisa mencoba lagi segera.
+  return NextResponse.json(
+    { error: reason },
+    { status: 503, headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export async function GET() {
@@ -32,45 +43,37 @@ export async function GET() {
     : FALLBACK_LON;
   const timezone = mosque.timezone || TIMEZONE;
 
-  try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,is_day,weather_code&timezone=${encodeURIComponent(timezone)}`;
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.searchParams.set("latitude", String(lat));
+  url.searchParams.set("longitude", String(lon));
+  url.searchParams.set(
+    "current",
+    "temperature_2m,relative_humidity_2m,is_day,weather_code",
+  );
+  url.searchParams.set("timezone", timezone);
+  url.searchParams.set("temperature_unit", "celsius");
+  url.searchParams.set("forecast_days", "1");
 
-    const res = await fetch(url, {
-      next: { revalidate: 900 },
+  try {
+    const res = await fetch(url.toString(), {
+      next: { revalidate: 300 },
       headers: { "User-Agent": "MasjidAbuDzar-TV/1.0" },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
 
     if (!res.ok) {
-      throw new Error(`Open-Meteo returned status ${res.status}`);
+      return unavailable(`Open-Meteo returned status ${res.status}`);
     }
 
-    const data = await res.json();
-    const current = data?.current ?? {};
+    const weather = normalizeWeatherResponse(await res.json(), locationName);
+    if (!weather) {
+      return unavailable("Data cuaca Open-Meteo tidak lengkap atau tidak wajar");
+    }
 
-    const { condition, icon } = getWeatherDescription(
-      current.weather_code ?? 1,
-      current.is_day ?? 1
-    );
-
-    const payload: WeatherInfo = {
-      temperature: Math.round(current.temperature_2m ?? 28),
-      humidity: Math.round(current.relative_humidity_2m ?? 75),
-      condition,
-      icon,
-      locationName,
-    };
-
-    return NextResponse.json(payload);
+    return NextResponse.json(weather);
   } catch {
-    // Graceful fallback if offline or API unavailable
-    const fallback: WeatherInfo = {
-      temperature: 28,
-      humidity: 75,
-      condition: "Cerah Berawan",
-      icon: "🌤️",
-      locationName,
-      isFallback: true,
-    };
-    return NextResponse.json(fallback);
+    // Tidak mengembalikan angka rekaan. Klien menyimpan pembacaan terakhir
+    // yang valid sampai sumber cuaca kembali tersedia.
+    return unavailable("Cuaca sementara tidak tersedia");
   }
 }
