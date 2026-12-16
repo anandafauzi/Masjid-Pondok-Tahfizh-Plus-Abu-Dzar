@@ -104,9 +104,9 @@ object OngoingNotification {
 
     /** Baris ketiga: lokasi jadwal lokal, atau imam/muadzin masjid. */
     private fun staffLine(state: CountdownState?): String {
-        if (state == null) return "Imam : - | Muadzin -"
+        if (state == null) return "Imam : - | Muadzin : -"
         if (state.localMode) return "Lokasi : ${state.shortLocation}"
-        return "Imam : ${state.imamName} | Muadzin ${state.muadzinName}"
+        return "Imam : ${state.imamName} | Muadzin : ${state.muadzinName}"
     }
 
     fun build(context: Context, state: CountdownState?): Notification {

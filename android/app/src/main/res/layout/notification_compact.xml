@@ -3,7 +3,7 @@
     Collapsed = tepat 3 baris, tanpa tombol:
       1. (Hari), (Tanggal Masehi) • (Tanggal Hijriyah)
       2. (Nama Sholat) : (Waktu Sholat/Waktu Iqamah) | (Waktu Mundur)
-      3. Imam : (Nama Imam) | Muadzin (Nama Muadzin)
+      3. Imam : (Nama Imam) | Muadzin : (Nama Muadzin)
     Tombol "Buka Aplikasi" sengaja tidak ada di sini; ia muncul hanya setelah
     expand (lihat notification_expanded.xml). Jarak 0.98 + margin 1dp supaya
     tidak mepet, tapi 3 baris tetap muat di batas tinggi collapsed SystemUI.

@@ -223,8 +223,8 @@ class NotificationUiRegressionTest {
         assertTrue("tanggal Hijriyah tidak dipakai utuh", "state.hijri" in src)
 
         assertTrue(
-            "format staff bukan 'Imam : (nama) | Muadzin (nama)'",
-            "\"Imam : \${state.imamName} | Muadzin \${state.muadzinName}\"" in src,
+            "format staff bukan 'Imam : (nama) | Muadzin : (nama)'",
+            "\"Imam : \${state.imamName} | Muadzin : \${state.muadzinName}\"" in src,
         )
         assertTrue(
             "format shalat bukan '(nama) : (waktu) | (mundur)'",
