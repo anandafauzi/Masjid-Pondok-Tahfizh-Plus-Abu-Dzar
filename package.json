@@ -16,6 +16,7 @@
     "db:studio": "prisma studio",
     "desktop:build": "powershell -ExecutionPolicy Bypass -File ./desktop/build.ps1",
     "icons:sync": "node scripts/sync-android-icons.js",
+    "android:bump": "node scripts/bump-android-version.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },
