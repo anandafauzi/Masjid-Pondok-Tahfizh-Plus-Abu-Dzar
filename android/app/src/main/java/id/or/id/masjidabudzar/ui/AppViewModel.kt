@@ -54,6 +54,14 @@ class AppViewModel(private val repository: PrayerRepository) : ViewModel() {
         repository.settings.setNotificationsEnabled(value)
     }
 
+    fun setAdhanSoundEnabled(value: Boolean) = viewModelScope.launch {
+        repository.settings.setAdhanSoundEnabled(value)
+    }
+
+    fun setMuadzinId(value: String) = viewModelScope.launch {
+        repository.settings.setMuadzinId(value)
+    }
+
     fun setLocalLocation(location: LocalPrayerLocation) = viewModelScope.launch {
         repository.settings.saveLocalLocation(location)
         repository.rescheduleReminders()

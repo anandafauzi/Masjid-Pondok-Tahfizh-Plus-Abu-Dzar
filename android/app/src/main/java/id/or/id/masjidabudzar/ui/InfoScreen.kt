@@ -138,6 +138,8 @@ internal fun InfoScreen(
     bundle: AppBundle,
     onCorrectionChange: (Int) -> Unit,
     onNotificationsChange: (Boolean) -> Unit,
+    onAdhanSoundChange: (Boolean) -> Unit,
+    onMuadzinChange: (String) -> Unit,
     onRefresh: () -> Unit,
     locating: Boolean,
     locationMessage: String?,
@@ -336,6 +338,90 @@ internal fun InfoScreen(
                                 uncheckedTrackColor = AppColors.Beige,
                             ),
                         )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    GoldRule()
+                    Spacer(Modifier.height(12.dp))
+
+                    // Audio Adzan
+                    val muadzinOptions = listOf(
+                        "makkah" to "Makkah",
+                        "madinah" to "Madinah",
+                        "alaqsa" to "Masjid Al-Aqsa",
+                        "turkey" to "Turki",
+                        "egypt" to "Mesir",
+                        "indonesia" to "Indonesia",
+                        "fajr-makkah" to "Fajr Makkah (khusus Shubuh)",
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(Icons.Filled.Notifications)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Suara Adzan",
+                                fontSize = 14.5.sp,
+                                color = AppColors.Ink,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text("Putar audio adzan saat waktu masuk", fontSize = 12.5.sp, color = AppColors.Muted)
+                        }
+                        Switch(
+                            checked = bundle.adhanSoundEnabled,
+                            onCheckedChange = onAdhanSoundChange,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = AppColors.Emerald800,
+                                uncheckedThumbColor = AppColors.Muted,
+                                uncheckedTrackColor = AppColors.Beige,
+                            ),
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Pilihan Audio Adzan",
+                        fontSize = 12.5.sp,
+                        color = AppColors.Muted,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        muadzinOptions.forEach { (id, label) ->
+                            val selected = bundle.muadzinId == id
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) AppColors.Emerald100 else AppColors.SurfaceElevated,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) AppColors.Emerald700 else AppColors.BorderSubtle,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onMuadzinChange(id) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) AppColors.Emerald800 else AppColors.Ink,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (selected) {
+                                        Text(
+                                            text = "Dipilih",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AppColors.Emerald700,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     Spacer(Modifier.height(12.dp))

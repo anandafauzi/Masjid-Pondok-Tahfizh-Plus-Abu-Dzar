@@ -430,6 +430,8 @@ fun MasjidApp(
                                     if (enabled) onEnableNotifications()
                                 }
                             },
+                            onAdhanSoundChange = { viewModel.setAdhanSoundEnabled(it) },
+                            onMuadzinChange = { viewModel.setMuadzinId(it) },
                             onRefresh = { viewModel.refresh() },
                             locating = locating,
                             locationMessage = locationMessage,
