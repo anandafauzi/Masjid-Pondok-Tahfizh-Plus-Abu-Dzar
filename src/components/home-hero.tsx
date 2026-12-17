@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PRAYER_NAMES_ARABIC } from "@/utils/constants";
 import type { PrayerTimesStrings } from "@/lib/prayer-times";
-import { Clock, Calendar, Tv, ArrowRight, BookOpen } from "lucide-react";
+import { Clock, Calendar, Tv, ArrowRight, BookOpen, MoonStar } from "lucide-react";
 import { formatHijriDate } from "@/lib/hijri";
+import { getRamadhanCountdown } from "@/lib/ramadhan";
 
 interface HomeHeroProps {
   prayerTimes: PrayerTimesStrings;
@@ -103,6 +104,14 @@ export function HomeHero({
   }).format(new Date(currentMs));
 
   const hijriString = formatHijriDate(currentMs);
+  const ramadhan = mounted ? getRamadhanCountdown(currentMs) : null;
+  const ramadhanLabel = ramadhan
+    ? ramadhan.status === "during"
+      ? `Hari ke-${ramadhan.day} Ramadhan`
+      : ramadhan.days === 0
+        ? "Ramadhan dimulai hari ini"
+        : `${ramadhan.days} hari menuju Ramadhan`
+    : null;
 
   return (
     <section className="relative overflow-hidden rounded-3xl bg-white p-6 text-slate-800 shadow-[0_4px_30px_rgba(0,0,0,0.03)] border border-slate-100 sm:p-10 lg:p-12">
@@ -167,6 +176,15 @@ export function HomeHero({
               </>
             )}
           </div>
+
+          {ramadhanLabel && (
+            <div className="flex items-center gap-2 rounded-xl bg-[#faf4e6] border border-[#ecd8a6] px-4 py-2 shadow-sm">
+              <MoonStar className="h-4 w-4 text-[#8a6820]" />
+              <span suppressHydrationWarning className="font-semibold text-[#7c6630]">
+                {ramadhanLabel}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Next Prayer Spotlight Card */}

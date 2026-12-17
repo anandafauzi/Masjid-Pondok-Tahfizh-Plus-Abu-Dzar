@@ -20,6 +20,7 @@ import {
 } from "@/lib/tv-audio";
 import { normalizeShalatScreenDurationMinutes } from "@/lib/tv-display-settings";
 import { formatHijriDate } from "@/lib/hijri";
+import { getRamadhanCountdown } from "@/lib/ramadhan";
 import {
   Clock,
   WifiOff,
@@ -371,6 +372,14 @@ export function TvDisplay({
   };
 
   const serverNow = now + offset;
+  const ramadhanCountdown = getRamadhanCountdown(serverNow);
+  const ramadhanLabel = ramadhanCountdown
+    ? ramadhanCountdown.status === "during"
+      ? `Hari ke-${ramadhanCountdown.day} Ramadhan`
+      : ramadhanCountdown.days === 0
+        ? "Ramadhan dimulai hari ini"
+        : `${ramadhanCountdown.days} hari menuju Ramadhan`
+    : null;
 
   const isFriday = useMemo(() => {
     if (!data) return false;
@@ -1029,6 +1038,11 @@ export function TvDisplay({
             <div suppressHydrationWarning className="text-[11px] text-[#5a685e] font-medium sm:text-xs">
               {dateString(serverNow)}
             </div>
+            {ramadhanLabel && (
+              <div suppressHydrationWarning className="mt-0.5 text-[10px] font-bold text-[#2d946e] sm:text-[11px]">
+                {ramadhanLabel}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-[#3eb489]/40 bg-[#eaf6f0] px-2.5 py-1 backdrop-blur ring-1 ring-[#bde5d2] sm:px-4 sm:py-1.5">

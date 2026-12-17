@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PRAYER_NAMES_ARABIC } from "@/utils/constants";
 import { formatHijriDate } from "@/lib/hijri";
+import { getRamadhanCountdown } from "@/lib/ramadhan";
 import type { PrayerTimesStrings } from "@/lib/prayer-times";
 import {
   ArrowRight,
   CalendarDays,
   Clock,
   MapPin,
+  MoonStar,
   Sparkles,
   Timer,
   Users,
@@ -111,6 +113,14 @@ export function HomeHero({
   }).format(new Date(currentMs));
 
   const hijriString = formatHijriDate(currentMs);
+  const ramadhan = mounted ? getRamadhanCountdown(currentMs) : null;
+  const ramadhanLabel = ramadhan
+    ? ramadhan.status === "during"
+      ? `Hari ke-${ramadhan.day} Ramadhan`
+      : ramadhan.days === 0
+        ? "Ramadhan dimulai hari ini"
+        : `${ramadhan.days} hari menuju Ramadhan`
+    : null;
   const arabicName =
     PRAYER_NAMES_ARABIC[nextPrayer.key as keyof typeof PRAYER_NAMES_ARABIC] ?? "";
 
@@ -159,6 +169,14 @@ export function HomeHero({
                 {mounted ? (hijriString ? `${dateString} · ${hijriString}` : dateString) : "Memuat tanggal..."}
               </span>
             </div>
+            {ramadhanLabel && (
+              <div className="flex items-center gap-2 rounded-2xl border border-amber-200/20 bg-amber-300/10 px-3.5 py-2 backdrop-blur">
+                <MoonStar className="h-4 w-4 text-amber-200" />
+                <span suppressHydrationWarning className="text-xs font-semibold text-amber-100">
+                  {ramadhanLabel}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

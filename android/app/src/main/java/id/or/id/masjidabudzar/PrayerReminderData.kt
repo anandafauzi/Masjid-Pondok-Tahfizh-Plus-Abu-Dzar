@@ -347,6 +347,54 @@ object HijriUtil {
     }
 }
 
+enum class RamadhanCountdownStatus { BEFORE, DURING }
+data class RamadhanCountdown(val status: RamadhanCountdownStatus, val days: Int = 0, val day: Int = 0)
+
+object RamadhanUtil {
+    /** Hitung mundur Ramadhan (Umm al-Qura) mengikuti zona waktu lokasi. */
+    fun countdown(
+        epochMillis: Long,
+        correction: Int = 0,
+        zone: ZoneId = ApiParser.defaultZone,
+    ): RamadhanCountdown? = try {
+        val cal = IslamicCalendar(IcuTimeZone.getTimeZone(zone.id), Locale("id", "ID"))
+        cal.setCalculationType(IslamicCalendar.CalculationType.ISLAMIC_UMALQURA)
+        cal.setTimeInMillis(epochMillis)
+        if (correction != 0) cal.add(Calendar.DATE, correction)
+
+        val month = cal.get(Calendar.MONTH)
+        val day = cal.get(Calendar.DAY_OF_MONTH)
+        if (month == IslamicCalendar.RAMADAN) {
+            RamadhanCountdown(RamadhanCountdownStatus.DURING, day = day)
+        } else {
+            // Hitung hari menuju 1 Ramadhan berikutnya.
+            var steps = 0
+            val probe = cal.clone() as IslamicCalendar
+            while (steps < 400) {
+                if (probe.get(Calendar.MONTH) == IslamicCalendar.RAMADAN && probe.get(Calendar.DAY_OF_MONTH) == 1) {
+                    break
+                }
+                probe.add(Calendar.DATE, 1)
+                steps++
+            }
+            if (steps in 0..400 && probe.get(Calendar.MONTH) == IslamicCalendar.RAMADAN) {
+                RamadhanCountdown(RamadhanCountdownStatus.BEFORE, days = steps)
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    fun label(countdown: RamadhanCountdown?): String? = when {
+        countdown == null -> null
+        countdown.status == RamadhanCountdownStatus.DURING -> "Hari ke-${countdown.day} Ramadhan"
+        countdown.days == 0 -> "Ramadhan dimulai hari ini"
+        else -> "${countdown.days} hari menuju Ramadhan"
+    }
+}
+
 data class PrayerMoment(
     val key: String,
     val label: String,

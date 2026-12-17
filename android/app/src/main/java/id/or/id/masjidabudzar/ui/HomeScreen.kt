@@ -547,6 +547,9 @@ internal fun UpdateAvailableCard(
 @Composable
 internal fun HeroCard(bundle: AppBundle, state: CountdownState?, now: Long) {
     val hijri = state?.hijri ?: HijriUtil.format(now, bundle.hijriCorrection)
+    val ramadhanLabel = RamadhanUtil.label(
+        RamadhanUtil.countdown(now, bundle.hijriCorrection, bundle.zone())
+    )
     val mosqueName = bundle.primary?.mosque?.name?.takeIf { it.isNotBlank() }
         ?: "Masjid Pondok Tahfizh Plus Abu Dzar"
     val urgent = state?.isUrgent == true
@@ -652,6 +655,15 @@ internal fun HeroCard(bundle: AppBundle, state: CountdownState?, now: Long) {
                     fontSize = 13.sp,
                     color = AppColors.WhiteSoft.copy(alpha = 0.82f),
                 )
+                if (ramadhanLabel != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = ramadhanLabel,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.GoldSoft,
+                    )
+                }
                 if (bundle.localMode) {
                     Spacer(Modifier.height(2.dp))
                     Text(
