@@ -1039,7 +1039,7 @@ export function TvDisplay({
               {dateString(serverNow)}
             </div>
             {ramadhanLabel && (
-              <div suppressHydrationWarning className="mt-0.5 text-[10px] font-bold text-[#2d946e] sm:text-[11px]">
+              <div suppressHydrationWarning className="mt-1 ml-auto w-fit rounded-lg border border-[#2d946e]/35 bg-[#eaf6f0] px-2 py-0.5 text-[10px] font-bold text-[#1e6149] sm:text-[11px]">
                 {ramadhanLabel}
               </div>
             )}
