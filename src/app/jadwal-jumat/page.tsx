@@ -64,7 +64,6 @@ export default async function JadwalJumatPage() {
       rollingKhatib.map((r) => ({
         id: r.id,
         khatibName: r.khatibName,
-        sermonTopic: r.sermonTopic,
         sequenceNumber: r.sequenceNumber,
         effectiveFrom: r.effectiveFrom,
         effectiveUntil: r.effectiveUntil,
@@ -94,9 +93,7 @@ export default async function JadwalJumatPage() {
       khatibName: isHoliday
         ? "Masjid Libur"
         : (schedule?.khatibName ?? khatib?.name ?? "Belum Ditentukan"),
-      sermonTopic: isHoliday
-        ? null
-        : (schedule?.sermonTopic ?? khatib?.sermonTopic ?? null),
+      sermonTopic: schedule?.sermonTopic ?? null,
       imamSubuh: imam?.name ?? "Belum Ditentukan",
     };
   });

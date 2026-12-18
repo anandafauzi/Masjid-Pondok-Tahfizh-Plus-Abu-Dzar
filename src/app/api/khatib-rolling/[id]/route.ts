@@ -35,13 +35,6 @@ export async function PUT(
       return badRequest("Nama khatib wajib diisi");
     }
 
-    const sermonTopic =
-      body.sermonTopic !== undefined
-        ? body.sermonTopic != null && String(body.sermonTopic).trim()
-          ? String(body.sermonTopic).trim()
-          : null
-        : undefined;
-
     let effectiveFrom: Date | undefined;
     if (body.effectiveFrom !== undefined) {
       const parsed = parseDateOnly(body.effectiveFrom);
@@ -78,7 +71,6 @@ export async function PUT(
       where: { id },
       data: {
         khatibName,
-        sermonTopic,
         sequenceNumber:
           body.sequenceNumber !== undefined
             ? parseIntOr(body.sequenceNumber, 1)
