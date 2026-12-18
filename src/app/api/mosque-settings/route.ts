@@ -60,6 +60,18 @@ function isValidLogoUrl(value: unknown): boolean {
   return Boolean(match && ALLOWED_LOGO_MIME.has(match[1].toLowerCase()));
 }
 
+function isValidMapUrl(value: unknown): boolean {
+  if (value === null || value === "") return true;
+  if (typeof value !== "string") return false;
+  if (value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return unauthorized();
@@ -83,6 +95,10 @@ export async function PUT(request: NextRequest) {
 
     if (body.logoUrl !== undefined && !isValidLogoUrl(body.logoUrl)) {
       return badRequest("Format logo tidak didukung. Gunakan PNG, JPEG, WebP, atau GIF");
+    }
+
+    if (body.mapUrl !== undefined && !isValidMapUrl(body.mapUrl)) {
+      return badRequest("URL peta tidak valid. Gunakan tautan http(s) yang valid");
     }
 
     const mosqueName =

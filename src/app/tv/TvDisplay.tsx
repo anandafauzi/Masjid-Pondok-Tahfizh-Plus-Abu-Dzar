@@ -674,7 +674,7 @@ export function TvDisplay({
         }
       }
     }
-  }, [iqamahActive, prayerTimeReached, serverNow, audioMuted, khutbahVisible, isFriday]);
+  }, [iqamahActive, prayerTimeReached, serverNow, audioMuted, khutbahVisible, isFriday, autoFridayKhutbah?.isActive]);
 
   // 4. Shalat Mode Computation (satu layar terang sejak iqamah sampai durasi habis)
   const activeShalatMode = useMemo(() => {

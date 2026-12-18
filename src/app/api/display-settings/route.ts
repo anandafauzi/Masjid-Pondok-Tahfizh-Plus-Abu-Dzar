@@ -103,7 +103,19 @@ export async function PUT(request: NextRequest) {
 
     revalidateAllAppPaths();
 
-    return ok(settings);
+    const responseSettings = themePayload
+      ? {
+          ...settings,
+          themeSettings: {
+            ...((settings.themeSettings && typeof settings.themeSettings === "object"
+              ? (settings.themeSettings as Record<string, unknown>)
+              : {}) as Record<string, unknown>),
+            ...themePayload,
+          },
+        }
+      : settings;
+
+    return ok(responseSettings);
   } catch (error) {
     console.error(error);
     return serverError("Gagal menyimpan pengaturan tampilan");

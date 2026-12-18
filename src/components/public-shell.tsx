@@ -258,16 +258,18 @@ export function PublicShell({
               <p className="mt-2 text-xs text-slate-500">
                 Kunjungi kami langsung atau buka penunjuk arah navigasi:
               </p>
-              <a
-                href={mosque.mapUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#d2dfd6] bg-white px-3.5 py-2 text-xs font-semibold text-[#395243] shadow-sm transition-colors hover:bg-[#f4f7f5] hover:border-[#b0c7b7]"
-              >
-                <MapPin className="h-3.5 w-3.5 text-[#557a64]" />
-                <span>Buka Petunjuk Arah Google Maps</span>
-                <ExternalLink className="h-3 w-3 opacity-50" />
-              </a>
+              {/^https?:\/\//i.test(mosque.mapUrl) ? (
+                <a
+                  href={mosque.mapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#d2dfd6] bg-white px-3.5 py-2 text-xs font-semibold text-[#395243] shadow-sm transition-colors hover:bg-[#f4f7f5] hover:border-[#b0c7b7]"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-[#557a64]" />
+                  <span>Buka Petunjuk Arah Google Maps</span>
+                  <ExternalLink className="h-3 w-3 opacity-50" />
+                </a>
+              ) : null}
               {!appMode ? (
                 <a
                   href={ANDROID_APK_URL}
