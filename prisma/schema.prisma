@@ -178,13 +178,14 @@ model ImamRollingSetting {
 model KhatibRollingSetting {
   id             String    @id @default(cuid())
   khatibName     String
+  sermonTopic    String?
   sequenceNumber Int
   effectiveFrom  DateTime  @db.Date
   effectiveUntil DateTime? @db.Date
   isActive       Boolean   @default(true)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
-  
+
   @@map("khatib_rolling_settings")
 }
 

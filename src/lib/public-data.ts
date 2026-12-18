@@ -462,6 +462,7 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
   const rollingKhatibSettings = khatibRolling.map((r) => ({
     id: r.id,
     khatibName: r.khatibName,
+    sermonTopic: r.sermonTopic,
     sequenceNumber: r.sequenceNumber,
     effectiveFrom: r.effectiveFrom,
     effectiveUntil: r.effectiveUntil,
@@ -498,7 +499,7 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
       id: `rolling-${ymd}`,
       fridayDate: date,
       khatibName: rolling?.name?.trim() || "Belum dijadwalkan",
-      sermonTopic: null,
+      sermonTopic: rolling?.sermonTopic ?? null,
     };
   });
 

@@ -4,6 +4,7 @@ export interface RollingSettingLike {
   id: string;
   imamName?: string;
   khatibName?: string;
+  sermonTopic?: string | null;
   sequenceNumber: number;
   effectiveFrom: Date | string;
   effectiveUntil: Date | string | null;
@@ -69,6 +70,7 @@ function countHolidayWeeks(
 
 export interface RollingResult {
   name: string;
+  sermonTopic: string | null;
   index: number;
   total: number;
 }
@@ -133,6 +135,7 @@ export function resolveRolling(
 
   return {
     name: selected.imamName ?? selected.khatibName ?? "",
+    sermonTopic: selected.sermonTopic?.trim() || null,
     index,
     total: active.length,
   };

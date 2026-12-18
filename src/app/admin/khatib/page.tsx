@@ -38,6 +38,7 @@ import { resolveRolling } from "@/lib/rolling";
 interface Rolling {
   id: string;
   khatibName: string;
+  sermonTopic: string | null;
   sequenceNumber: number;
   effectiveFrom: string;
   effectiveUntil: string | null;
@@ -83,6 +84,7 @@ export default function AdminKhatibPage() {
   const [ordering, setOrdering] = useState(false);
 
   const [rollName, setRollName] = useState("");
+  const [rollTopic, setRollTopic] = useState("");
   const [rollFrom, setRollFrom] = useState(todayYmd());
   const [rollUntil, setRollUntil] = useState("");
   const [rollActive, setRollActive] = useState(true);
@@ -147,6 +149,7 @@ export default function AdminKhatibPage() {
 
   function resetRollingForm() {
     setRollName("");
+    setRollTopic("");
     setRollFrom(todayYmd());
     setRollUntil("");
     setRollActive(true);
@@ -155,6 +158,7 @@ export default function AdminKhatibPage() {
 
   function beginEditRolling(r: Rolling) {
     setRollName(r.khatibName);
+    setRollTopic(r.sermonTopic ?? "");
     setRollFrom(toYmd(r.effectiveFrom));
     setRollUntil(r.effectiveUntil ? toYmd(r.effectiveUntil) : "");
     setRollActive(r.isActive);
@@ -174,6 +178,7 @@ export default function AdminKhatibPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           khatibName: rollName,
+          sermonTopic: rollTopic || null,
           effectiveFrom: rollFrom,
           effectiveUntil: rollUntil || null,
           isActive: rollActive,
@@ -372,6 +377,15 @@ export default function AdminKhatibPage() {
               />
             </div>
             <div className="min-w-0">
+              <Label htmlFor="rollTopic">Tema Khutbah</Label>
+              <Input
+                id="rollTopic"
+                value={rollTopic}
+                onChange={(e) => setRollTopic(e.target.value)}
+                placeholder="Opsional"
+              />
+            </div>
+            <div className="min-w-0">
               <Label htmlFor="rollFrom">Berlaku Sejak</Label>
               <Input
                 id="rollFrom"
@@ -445,9 +459,15 @@ export default function AdminKhatibPage() {
                         {!r.isActive && <Badge color="slate">Nonaktif</Badge>}
                       </div>
                       <p className="text-[11px] text-slate-500">
+                        Tema:{" "}
+                        <span className="font-medium text-slate-700">
+                          {r.sermonTopic?.trim() || "-"}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-slate-500">
                         Sejak {toYmd(r.effectiveFrom)}
                         {r.effectiveUntil
-                          ? ` • s/d ${toYmd(r.effectiveUntil)}`
+                          ? ` – s/d ${toYmd(r.effectiveUntil)}`
                           : ""}
                       </p>
                     </div>

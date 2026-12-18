@@ -69,9 +69,15 @@ export async function POST(request: NextRequest) {
     });
     const nextSequence = (last?.sequenceNumber ?? 0) + 1;
 
+    const sermonTopic =
+      body.sermonTopic != null && String(body.sermonTopic).trim()
+        ? String(body.sermonTopic).trim()
+        : null;
+
     const item = await prisma.khatibRollingSetting.create({
       data: {
         khatibName: String(body.khatibName).trim(),
+        sermonTopic,
         sequenceNumber:
           body.sequenceNumber !== undefined
             ? parseIntOr(body.sequenceNumber, nextSequence)

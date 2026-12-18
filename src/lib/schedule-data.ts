@@ -360,6 +360,7 @@ export async function getKhatibScheduleForDate(
         rolling.map((r) => ({
           id: r.id,
           khatibName: r.khatibName,
+          sermonTopic: r.sermonTopic,
           sequenceNumber: r.sequenceNumber,
           effectiveFrom: r.effectiveFrom,
           effectiveUntil: r.effectiveUntil,
@@ -375,7 +376,7 @@ export async function getKhatibScheduleForDate(
           id: `rolling-${dateOnlyToString(fridayDate)}`,
           fridayDate,
           khatibName: resolved.name,
-          sermonTopic: null,
+          sermonTopic: resolved.sermonTopic,
           backupKhatibName: null,
           recurrenceRuleId: null,
           notes: null,
