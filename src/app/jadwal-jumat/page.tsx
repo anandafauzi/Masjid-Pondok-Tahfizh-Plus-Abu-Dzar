@@ -87,13 +87,17 @@ export default async function JadwalJumatPage() {
       friday
     );
 
+    const followRotation = Boolean(schedule?.followRotation) && !isHoliday;
+
     return {
       friday,
       isHoliday,
       khatibName: isHoliday
         ? "Masjid Libur"
-        : (schedule?.khatibName ?? khatib?.name ?? "Belum Ditentukan"),
-      sermonTopic: schedule?.sermonTopic ?? null,
+        : followRotation
+          ? (khatib?.name ?? "Belum Ditentukan")
+          : (schedule?.khatibName ?? khatib?.name ?? "Belum Ditentukan"),
+      sermonTopic: isHoliday ? null : (schedule?.sermonTopic ?? null),
       imamSubuh: imam?.name ?? "Belum Ditentukan",
     };
   });

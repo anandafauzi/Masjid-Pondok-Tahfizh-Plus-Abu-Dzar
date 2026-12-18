@@ -323,10 +323,40 @@ export async function getKhatibScheduleForDate(
     const manual = await prisma.khatibSchedule.findFirst({ where: { fridayDate } });
     if (manual) {
       const holiday = isHoliday || manual.isHoliday;
+      if (!holiday && manual.followRotation) {
+        const rolling = preloadedRolling ?? (await getKhatibRollingActive());
+        const resolved =
+          rolling.length > 0
+            ? resolveRolling(
+                rolling.map((r) => ({
+                  id: r.id,
+                  khatibName: r.khatibName,
+                  sequenceNumber: r.sequenceNumber,
+                  effectiveFrom: r.effectiveFrom,
+                  effectiveUntil: r.effectiveUntil,
+                  isActive: r.isActive,
+                  createdAt: r.createdAt,
+                })),
+                fridayDate,
+                pauseDates
+              )
+            : null;
+        return {
+          ...manual,
+          khatibName: resolved?.name ?? manual.khatibName,
+          isHoliday: false,
+          followRotation: true,
+          rotationEffect: manual.rotationEffect ?? "SKIP",
+          isRolling: true,
+          sequenceNumber: resolved?.index != null ? resolved.index + 1 : undefined,
+          totalRolling: resolved?.total,
+        };
+      }
       return {
         ...manual,
         khatibName: holiday ? "Libur" : manual.khatibName,
         isHoliday: holiday,
+        followRotation: false,
         rotationEffect: manual.rotationEffect ?? "SKIP",
         isRolling: false,
         sequenceNumber: undefined as number | undefined,

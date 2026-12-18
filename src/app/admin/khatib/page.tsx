@@ -53,6 +53,7 @@ interface Schedule {
   sermonTopic: string | null;
   backupKhatibName: string | null;
   isHoliday: boolean;
+  followRotation?: boolean;
   rotationEffect?: RotationEffect;
 }
 
@@ -93,6 +94,7 @@ export default function AdminKhatibPage() {
   const [topic, setTopic] = useState("");
   const [backup, setBackup] = useState("");
   const [holiday, setHoliday] = useState(false);
+  const [followRotation, setFollowRotation] = useState(false);
   const [rotationEffect, setRotationEffect] = useState<RotationEffect>("SKIP");
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -112,7 +114,8 @@ export default function AdminKhatibPage() {
   const previewPauseDates = (() => {
     if (!fridayValid) return pauseDates;
     const next = pauseDates.filter((d) => d !== date);
-    const formPausesRotation = holiday || (!holiday && rotationEffect === "POSTPONE");
+    const formPausesRotation =
+      holiday || (!holiday && !followRotation && rotationEffect === "POSTPONE");
     if (formPausesRotation) next.push(date);
     return next;
   })();
@@ -236,23 +239,26 @@ export default function AdminKhatibPage() {
     setTopic("");
     setBackup("");
     setHoliday(false);
+    setFollowRotation(false);
     setRotationEffect("SKIP");
     setEditingId(null);
   }
 
   function beginEdit(s: Schedule) {
+    const isFollow = Boolean(s.followRotation) && !s.isHoliday;
     setDate(toYmd(s.fridayDate));
-    setKhatib(s.isHoliday ? "" : s.khatibName);
+    setKhatib(s.isHoliday || isFollow ? "" : s.khatibName);
     setTopic(s.sermonTopic ?? "");
     setBackup(s.backupKhatibName ?? "");
     setHoliday(s.isHoliday);
+    setFollowRotation(isFollow);
     setRotationEffect(s.rotationEffect ?? "SKIP");
     setEditingId(s.id);
   }
 
   async function submitSchedule() {
     if (!fridayValid) return toast.error("Tanggal harus berupa hari Jumat");
-    if (!holiday && !khatib.trim()) {
+    if (!holiday && !followRotation && !khatib.trim()) {
       return toast.error("Nama khatib wajib diisi");
     }
     if (isExistingDifferent) {
@@ -269,11 +275,12 @@ export default function AdminKhatibPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             fridayDate: date,
-            khatibName: holiday ? "Libur" : khatib,
+            khatibName: holiday ? "Libur" : followRotation ? "" : khatib,
             sermonTopic: topic || null,
             backupKhatibName: backup || null,
             isHoliday: holiday,
-            rotationEffect: holiday ? "SKIP" : rotationEffect,
+            followRotation: !holiday && followRotation,
+            rotationEffect: holiday || followRotation ? "SKIP" : rotationEffect,
           }),
         }
       );
@@ -527,9 +534,11 @@ export default function AdminKhatibPage() {
                       : (rollingForDate?.name ?? "Belum ada")}
                   </span>
                   {existingForDate && !isHolidayForDate
-                    ? existingForDate.rotationEffect === "POSTPONE"
-                      ? " • manual (rotasi mundur)"
-                      : " • manual (rotasi terlewat)"
+                    ? existingForDate.followRotation
+                      ? " - ikut rotasi (tema/catatan)"
+                      : existingForDate.rotationEffect === "POSTPONE"
+                        ? " - manual (rotasi mundur)"
+                        : " - manual (rotasi terlewat)"
                     : ""}
                 </p>
               )}
@@ -540,7 +549,11 @@ export default function AdminKhatibPage() {
                   id="masjidLibur"
                   type="checkbox"
                   checked={holiday}
-                  onChange={(e) => setHoliday(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setHoliday(checked);
+                    if (checked) setFollowRotation(false);
+                  }}
                   className="h-4 w-4 shrink-0 rounded border-amber-300 accent-amber-600"
                 />
                 <CalendarOff className="h-4 w-4 shrink-0" />
@@ -561,6 +574,28 @@ export default function AdminKhatibPage() {
               )}
             </div>
             {!holiday && (
+              <div className="min-w-0 sm:col-span-2">
+                <label className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs font-bold text-emerald-900">
+                  <input
+                    id="followRotation"
+                    type="checkbox"
+                    checked={followRotation}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setFollowRotation(checked);
+                      if (checked) setKhatib("");
+                    }}
+                    className="h-4 w-4 shrink-0 rounded border-emerald-300 accent-emerald-600"
+                  />
+                  <UserCheck className="h-4 w-4 shrink-0" />
+                  <span>Gunakan khatib dari rotasi</span>
+                </label>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                  Centang jika khatib mengikuti urutan rotasi. Kamu tetap bisa mengisi tema khutbah tanpa mengganti rotasi.
+                </p>
+              </div>
+            )}
+            {!holiday && !followRotation && (
               <div className="min-w-0 sm:col-span-2">
                 <Label>Dampak ke Rotasi Khatib</Label>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -604,14 +639,20 @@ export default function AdminKhatibPage() {
             )}
             <div className="min-w-0">
               <Label htmlFor="khatib">Nama Khatib</Label>
-              <PetugasSelect
-                id="khatib"
-                value={khatib}
-                onChange={setKhatib}
-                roleFilter="KHATIB"
-                placeholder="Pilih Khatib..."
-                petugasList={petugas}
-              />
+              {followRotation && !holiday ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-xs font-semibold text-emerald-800">
+                  Mengikuti rotasi: {rollingForDate?.name ?? "Belum ada rotasi aktif"}
+                </div>
+              ) : (
+                <PetugasSelect
+                  id="khatib"
+                  value={khatib}
+                  onChange={setKhatib}
+                  roleFilter="KHATIB"
+                  placeholder="Pilih Khatib..."
+                  petugasList={petugas}
+                />
+              )}
             </div>
             <div className="min-w-0">
               <Label htmlFor="topic">Tema Khutbah</Label>
@@ -707,11 +748,21 @@ export default function AdminKhatibPage() {
                           </span>
                         ) : (
                           <div>
-                            <div>{s.khatibName}</div>
+                            <div>
+                              {s.followRotation
+                                ? (resolveRolling(
+                                    rolling,
+                                    dateOnlyToUTC(toYmd(s.fridayDate)),
+                                    pauseDates
+                                  )?.name ?? s.khatibName)
+                                : s.khatibName}
+                            </div>
                             <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                              {s.rotationEffect === "POSTPONE"
-                                ? "Rotasi mundur"
-                                : "Rotasi terlewat"}
+                              {s.followRotation
+                                ? "Ikut rotasi"
+                                : s.rotationEffect === "POSTPONE"
+                                  ? "Rotasi mundur"
+                                  : "Rotasi terlewat"}
                             </div>
                           </div>
                         )}

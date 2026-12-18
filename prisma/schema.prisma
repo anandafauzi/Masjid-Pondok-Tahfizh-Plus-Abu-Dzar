@@ -203,6 +203,7 @@ model KhatibSchedule {
   recurrenceRuleId String?
   notes            String?
   isHoliday        Boolean              @default(false)
+  followRotation   Boolean              @default(false)
   rotationEffect   KhatibRotationEffect @default(SKIP)
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt

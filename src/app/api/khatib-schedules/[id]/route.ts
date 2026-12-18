@@ -43,11 +43,16 @@ export async function PUT(
 
     const isHoliday =
       body.isHoliday !== undefined ? body.isHoliday === true : existing.isHoliday;
+    const followRotation = isHoliday
+      ? false
+      : body.followRotation !== undefined
+        ? body.followRotation === true
+        : existing.followRotation;
     const khatibName =
       body.khatibName !== undefined
         ? String(body.khatibName).trim()
         : existing.khatibName;
-    if (!isHoliday && !khatibName) {
+    if (!isHoliday && !followRotation && !khatibName) {
       return badRequest("Nama khatib wajib diisi");
     }
     const rotationEffectRaw =
@@ -63,8 +68,9 @@ export async function PUT(
       where: { id },
       data: {
         fridayDate,
-        khatibName: isHoliday ? "Libur" : khatibName,
+        khatibName: isHoliday ? "Libur" : followRotation ? (khatibName || "Mengikuti Rotasi") : khatibName,
         isHoliday,
+        followRotation,
         rotationEffect,
         sermonTopic:
           body.sermonTopic === null

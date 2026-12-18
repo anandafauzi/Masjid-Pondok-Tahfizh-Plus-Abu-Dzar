@@ -492,6 +492,14 @@ export async function buildTvData(date?: string | null): Promise<TvData> {
         sermonTopic: null,
       };
     }
+    if (explicit?.followRotation) {
+      const rolling = resolveRolling(rollingKhatibSettings, date, khatibPauseDates);
+      return {
+        ...explicit,
+        khatibName: rolling?.name?.trim() || "Belum dijadwalkan",
+        sermonTopic: explicit.sermonTopic ?? null,
+      };
+    }
     if (explicit && explicit.khatibName?.trim()) return explicit;
     const rolling = resolveRolling(rollingKhatibSettings, date, khatibPauseDates);
     return {

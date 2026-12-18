@@ -45,8 +45,9 @@ export async function POST(request: NextRequest) {
       return badRequest("Jadwal khatib hanya untuk hari Jumat");
     }
     const isHoliday = body.isHoliday === true;
+    const followRotation = !isHoliday && body.followRotation === true;
     const khatibName = body.khatibName ? String(body.khatibName).trim() : "";
-    if (!isHoliday && !khatibName) {
+    if (!isHoliday && !followRotation && !khatibName) {
       return badRequest("Nama khatib wajib diisi");
     }
     const rotationEffectRaw = String(body.rotationEffect ?? "SKIP").toUpperCase();
@@ -65,8 +66,9 @@ export async function POST(request: NextRequest) {
     const item = await prisma.khatibSchedule.create({
       data: {
         fridayDate,
-        khatibName: isHoliday ? "Libur" : khatibName,
+        khatibName: isHoliday ? "Libur" : followRotation ? (khatibName || "Mengikuti Rotasi") : khatibName,
         isHoliday,
+        followRotation,
         rotationEffect,
         sermonTopic:
           body.sermonTopic != null ? String(body.sermonTopic) : null,
